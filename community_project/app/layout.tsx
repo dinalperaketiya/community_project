@@ -1,0 +1,6 @@
+import type {Metadata} from "next";
+import "./globals.css";
+export const metadata:Metadata={title:{default:"SUSL Library | Sabaragamuwa University of Sri Lanka",template:"%s | SUSL Library"},description:"Discover books, digital resources, library services and research support at Sabaragamuwa University of Sri Lanka."};
+export default function RootLayout({children}:{children:React.ReactNode}) {
+ return <html lang="en"><body><a className="skip" href="#main">Skip to content</a><main id="main">{children}</main></body></html>;
+}
