@@ -20,3 +20,22 @@ export const hours = [
  {name:"Management Studies Library",weekdays:"8:00 am – 4:00 pm",saturday:"Closed",sunday:"Closed",note:"Exam-period hours may vary."},
  {name:"Medicine Library",weekdays:"8:00 am – 4:00 pm",saturday:"Closed",sunday:"Closed",note:"Exam-period hours may vary."},
 ];
+export const nav = [
+ {label:"About",items:[["About the Library","about"],["Vision & Mission","vision-mission"],["Librarian’s Message","librarian"],["Library Network","branches"],["History","history"],["Staff Directory","staff"],["Opening Hours","opening-hours"],["Location & Structure","location"]]},
+ {label:"Find Resources",items:[["Library Catalogue","catalogue"],["E-Repository","repository"],["E-Databases","databases"],["E-Journals","journals"],["E-Books & Open Access","ebooks"],["Past Examination Papers","past-papers"],["Physical Collections","collections"],["Government Publications","government-publications"]]},
+ {label:"Library Services",items:[["Membership","membership"],["Borrowing & Regulations","borrowing"],["Fines & Lost Items","fines"],["Document Supply","document-supply"],["Digital Document Delivery","digital-delivery"],["Useful Forms","downloads"],["Other Services","other-services"]]},
+ {label:"Research Support",items:[["Research Support","research"],["Turnitin","turnitin"],["Publication Support","publication"],["Workshops & Orientation","training"],["Consultations","consultations"]]},
+ {label:"News & Projects",items:[["Library News","news"],["Human Library Project","human-library"],["Community Outreach","outreach"],["Quality Assurance","quality"]]},
+ {label:"Help & Contact",items:[["Contact Us","contact"],["Frequently Asked Questions","faq"],["Feedback","feedback"]]},
+];
+const page=(slug:string,title:string,category:string,intro:string,body:string,source?:string,links?:PageRecord["links"]):PageRecord=>({slug,title,category,intro,sections:[{title:"Overview",body}],source:source?official(source):undefined,links});
+export const pages:PageRecord[] = [
+ page("about","About the Library","About","A place to learn, discover and exchange ideas.","SUSL Library supports learning, teaching and research with print and electronic collections, reader services and academic information support. Its network includes the Main Library and three faculty libraries.","vision-and-mission"),
+ page("vision-mission","Vision & Mission","About","Knowledge and information for the university community.","The library aims to connect its community to information on campus and remotely, while supporting independent learning, research, critical thinking and creativity. See the university's published vision and mission for the official wording.","vision-and-mission"),
+ page("librarian","Librarian’s Message","About","A welcome from the library leadership.","Read the current official message from the Librarian on the university website. This space is ready for an approved message and portrait.","librarians-message"),
+ page("branches","Library Network","About","Four libraries supporting the university's academic community.","The library network comprises the Main Library, Faculty of Agricultural Sciences Library, Faculty of Management Studies Library and Faculty of Medicine Library.","library-network"),
+ page("history","History","About","Discover the development of SUSL Library.","The official history records the development of library facilities and collections. Refer to the university's published account until an approved history is migrated.","history"),
+ page("staff","Staff Directory","About","Find the right library team for your enquiry.","The library publishes directories for its academic, administrative and paraprofessional staff. Use the official listings for current staff details.","accprofile",[{label:"Academic staff",href:official("accprofile")},{label:"Administrative staff",href:official("adp")},{label:"Paraprofessional staff",href:official("parapprofiles")}]),
+ page("opening-hours","Opening Hours","About","Plan your visit to one of our libraries.","Regular library hours are listed below. Poya days, public holidays, study leave and examinations may change the schedule.","opening-hours"),
+ page("location","Location & Structure","About","Find the Main Library at Belihuloya.","The Main Library is located at Sabaragamuwa University of Sri Lanka in Belihuloya. For details of the building and layout, consult the official location page.","location"),
+];
