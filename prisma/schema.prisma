@@ -1,0 +1,473 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  LIBRARIAN
+  CONTENT_EDITOR
+  ADMIN
+}
+
+enum SectionKind {
+  text
+  vision
+  message
+  timeline
+  staff
+  branches
+  hours
+  location
+  gallery
+  documents
+}
+
+model Administrator {
+  id                   String         @id @default(uuid())
+  email                String         @unique
+  name                 String
+  passwordHash         String
+  username             String?        @unique
+  permissionExclusions String[]       @default([])
+  passwordReset        PasswordReset?
+  role                 Role           @default(CONTENT_EDITOR)
+  active               Boolean        @default(true)
+  createdAt            DateTime       @default(now())
+  sessions             Session[]
+  revisions            PageRevision[]
+  audits               AuditLog[]
+  invitations          Invitation[]   @relation("InvitedBy")
+}
+
+model Session {
+  tokenHash       String        @id
+  administratorId String
+  administrator   Administrator @relation(fields: [administratorId], references: [id], onDelete: Cascade)
+  expiresAt       DateTime
+  createdAt       DateTime      @default(now())
+
+  @@index([expiresAt])
+}
+
+model PasswordReset {
+  administratorId String        @id
+  administrator   Administrator @relation(fields: [administratorId], references: [id], onDelete: Cascade)
+  tokenHash       String        @unique
+  expiresAt       DateTime
+
+  @@index([expiresAt])
+}
+
+model RateLimit {
+  key       String   @id
+  count     Int      @default(1)
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+model AboutPage {
+  id                  String         @id @default(uuid())
+  slug                String         @unique
+  version             Int            @default(1)
+  draftRevisionId     String?        @unique
+  publishedRevisionId String?        @unique
+  draftRevision       PageRevision?  @relation("Draft", fields: [draftRevisionId], references: [id], onDelete: SetNull)
+  publishedRevision   PageRevision?  @relation("Published", fields: [publishedRevisionId], references: [id], onDelete: SetNull)
+  revisions           PageRevision[] @relation("History")
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+}
+
+model PageRevision {
+  id             String           @id @default(uuid())
+  pageId         String
+  page           AboutPage        @relation("History", fields: [pageId], references: [id], onDelete: Cascade)
+  draftOf        AboutPage?       @relation("Draft")
+  publishedOf    AboutPage?       @relation("Published")
+  title          String
+  intro          String
+  navLabel       String
+  navOrder       Int              @default(0)
+  seoTitle       String
+  seoDescription String
+  sourceUrls     String[]
+  reviewNotes    String
+  authorId       String?
+  author         Administrator?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  createdAt      DateTime         @default(now())
+  sections       ContentSection[]
+  mediaUsages    MediaUsage[]
+
+  @@index([pageId, createdAt])
+}
+
+// Each kind has a validated, typed payload in lib/cms/schema.ts. Staff categories,
+// profiles, timeline entries, branches, hours/holiday exceptions and building
+// details are revision-owned so drafts and historic versions remain isolated.
+model ContentSection {
+  id         String       @id @default(uuid())
+  revisionId String
+  revision   PageRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  position   Int
+  kind       SectionKind
+  title      String
+  data       Json
+
+  @@unique([revisionId, position])
+}
+
+model Media {
+  id             String               @id @default(uuid())
+  filename       String               @unique
+  originalName   String
+  mimeType       String
+  size           Int
+  alt            String
+  sourceUrl      String
+  rights         String
+  createdAt      DateTime             @default(now())
+  usages         MediaUsage[]
+  resourceUsages ResourceMediaUsage[]
+  siteUsages     SiteMediaUsage[]
+}
+
+model MediaUsage {
+  mediaId    String
+  revisionId String
+  media      Media        @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+  revision   PageRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+
+  @@id([mediaId, revisionId])
+}
+
+model SourceRecord {
+  id         String    @id @default(uuid())
+  url        String    @unique
+  fetchedAt  DateTime
+  checksum   String
+  findings   String
+  status     String    @default("REVIEW")
+  reviewedAt DateTime?
+  reviewedBy String?
+}
+
+model AuditLog {
+  id        String         @id @default(uuid())
+  actorId   String?
+  actor     Administrator? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action    String
+  entityId  String
+  detail    String
+  createdAt DateTime       @default(now())
+
+  @@index([createdAt])
+}
+
+enum InvitationDelivery {
+  PENDING
+  SENT
+  FAILED
+}
+
+model Invitation {
+  id                String             @id @default(uuid())
+  email             String             @unique
+  name              String
+  role              Role
+  tokenHash         String             @unique
+  expiresAt         DateTime
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  acceptedAt        DateTime?
+  revokedAt         DateTime?
+  sentAt            DateTime?
+  delivery          InvitationDelivery @default(PENDING)
+  deliveryError     String?
+  providerMessageId String?
+  bootstrap         Boolean            @default(false)
+  invitedById       String?
+  invitedBy         Administrator?     @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@index([expiresAt])
+}
+
+enum RecordStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ResourceKind {
+  DATABASE
+  JOURNAL
+  EBOOK
+  COLLECTION
+  GOVERNMENT
+  SETTING
+}
+
+enum PaperVisibility {
+  PUBLIC
+  STAFF_ONLY
+  ADMIN_ONLY
+}
+
+model Faculty {
+  id        String         @id @default(uuid())
+  slug      String         @unique
+  name      String
+  order     Int            @default(0)
+  archived  Boolean        @default(false)
+  units     AcademicUnit[]
+  semesters Semester[]
+  subjects  Subject[]
+}
+
+model AcademicUnit {
+  id        String    @id @default(uuid())
+  facultyId String
+  faculty   Faculty   @relation(fields: [facultyId], references: [id], onDelete: Restrict)
+  name      String
+  kind      String
+  order     Int       @default(0)
+  archived  Boolean   @default(false)
+  subjects  Subject[]
+
+  @@unique([facultyId, kind, name])
+}
+
+model Semester {
+  id        String    @id @default(uuid())
+  facultyId String
+  faculty   Faculty   @relation(fields: [facultyId], references: [id], onDelete: Restrict)
+  number    Int
+  name      String
+  order     Int       @default(0)
+  archived  Boolean   @default(false)
+  subjects  Subject[]
+
+  @@unique([facultyId, number])
+}
+
+model Subject {
+  id          String          @id @default(uuid())
+  facultyId   String
+  faculty     Faculty         @relation(fields: [facultyId], references: [id], onDelete: Restrict)
+  semesterId  String?
+  semester    Semester?       @relation(fields: [semesterId], references: [id], onDelete: Restrict)
+  unitId      String?
+  unit        AcademicUnit?   @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  code        String
+  name        String
+  identity    String          @unique
+  sourceUrls  String[]
+  reviewNotes String          @default("")
+  status      RecordStatus    @default(DRAFT)
+  order       Int             @default(0)
+  papers      PaperRevision[]
+
+  @@index([facultyId, semesterId, status])
+}
+
+model SubjectImport {
+  id          String    @id @default(uuid())
+  fingerprint String    @unique
+  batch       String
+  proposed    Json
+  sourceUrl   String
+  findings    String
+  status      String    @default("REVIEW")
+  createdAt   DateTime  @default(now())
+  reviewedAt  DateTime?
+  reviewedBy  String?
+}
+
+model ResourceCategory {
+  id       String       @id @default(uuid())
+  kind     ResourceKind
+  name     String
+  order    Int          @default(0)
+  archived Boolean      @default(false)
+
+  @@unique([kind, name])
+}
+
+model ResourceEntry {
+  id                  String             @id @default(uuid())
+  kind                ResourceKind
+  key                 String             @unique
+  version             Int                @default(1)
+  archived            Boolean            @default(false)
+  draftRevisionId     String?            @unique
+  publishedRevisionId String?            @unique
+  draftRevision       ResourceRevision?  @relation("ResourceDraft", fields: [draftRevisionId], references: [id], onDelete: SetNull)
+  publishedRevision   ResourceRevision?  @relation("ResourcePublished", fields: [publishedRevisionId], references: [id], onDelete: SetNull)
+  revisions           ResourceRevision[] @relation("ResourceHistory")
+  updatedAt           DateTime           @updatedAt
+}
+
+model ResourceRevision {
+  id          String               @id @default(uuid())
+  entryId     String
+  entry       ResourceEntry        @relation("ResourceHistory", fields: [entryId], references: [id], onDelete: Cascade)
+  draftOf     ResourceEntry?       @relation("ResourceDraft")
+  publishedOf ResourceEntry?       @relation("ResourcePublished")
+  data        Json
+  createdAt   DateTime             @default(now())
+  authorId    String?
+  mediaUsages ResourceMediaUsage[]
+}
+
+model ResourceMediaUsage {
+  mediaId    String
+  revisionId String
+  media      Media            @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+  revision   ResourceRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+
+  @@id([mediaId, revisionId])
+}
+
+model PaperAsset {
+  id           String          @id @default(uuid())
+  filename     String          @unique
+  originalName String
+  size         Int
+  checksum     String
+  rights       String
+  createdAt    DateTime        @default(now())
+  revisions    PaperRevision[]
+}
+
+model PastPaper {
+  id                  String          @id @default(uuid())
+  identity            String          @unique
+  version             Int             @default(1)
+  archived            Boolean         @default(false)
+  draftRevisionId     String?         @unique
+  publishedRevisionId String?         @unique
+  draftRevision       PaperRevision?  @relation("PaperDraft", fields: [draftRevisionId], references: [id], onDelete: SetNull)
+  publishedRevision   PaperRevision?  @relation("PaperPublished", fields: [publishedRevisionId], references: [id], onDelete: SetNull)
+  revisions           PaperRevision[] @relation("PaperHistory")
+  updatedAt           DateTime        @updatedAt
+}
+
+model PaperRevision {
+  id           String          @id @default(uuid())
+  paperId      String
+  paper        PastPaper       @relation("PaperHistory", fields: [paperId], references: [id], onDelete: Cascade)
+  draftOf      PastPaper?      @relation("PaperDraft")
+  publishedOf  PastPaper?      @relation("PaperPublished")
+  subjectId    String
+  subject      Subject         @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  assetId      String
+  asset        PaperAsset      @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  year         Int
+  academicYear String
+  examType     String
+  sitting      String
+  description  String
+  visibility   PaperVisibility @default(ADMIN_ONLY)
+  createdAt    DateTime        @default(now())
+  authorId     String?
+
+  @@index([subjectId, year])
+}
+
+enum SiteKind {
+  PAGE
+  FORM
+  GUIDE
+  EVENT
+  ARTICLE
+  FAQ
+  SETTINGS
+}
+
+model SiteEntry {
+  id                  String         @id @default(uuid())
+  kind                SiteKind
+  key                 String
+  version             Int            @default(1)
+  draftRevisionId     String?        @unique
+  publishedRevisionId String?        @unique
+  draftRevision       SiteRevision?  @relation("SiteDraft", fields: [draftRevisionId], references: [id], onDelete: SetNull)
+  publishedRevision   SiteRevision?  @relation("SitePublished", fields: [publishedRevisionId], references: [id], onDelete: SetNull)
+  revisions           SiteRevision[] @relation("SiteHistory")
+  updatedAt           DateTime       @updatedAt
+
+  @@unique([kind, key])
+}
+
+model SiteRevision {
+  id          String           @id @default(uuid())
+  entryId     String
+  entry       SiteEntry        @relation("SiteHistory", fields: [entryId], references: [id], onDelete: Cascade)
+  draftOf     SiteEntry?       @relation("SiteDraft")
+  publishedOf SiteEntry?       @relation("SitePublished")
+  data        Json
+  createdAt   DateTime         @default(now())
+  authorId    String?
+  mediaUsages SiteMediaUsage[]
+
+  @@index([entryId, createdAt])
+}
+
+model SiteMediaUsage {
+  mediaId    String
+  revisionId String
+  media      Media        @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+  revision   SiteRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+
+  @@id([mediaId, revisionId])
+}
+
+enum EnquiryStatus {
+  NEW
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum EnquiryAcknowledgementStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model Enquiry {
+  id                         String                        @id @default(uuid())
+  kind                       String
+  name                       String
+  email                      String
+  faculty                    String
+  category                   String
+  subject                    String
+  message                    String
+  status                     EnquiryStatus                 @default(NEW)
+  version                    Int                           @default(1)
+  createdAt                  DateTime                      @default(now())
+  updatedAt                  DateTime                      @updatedAt
+  notes                      EnquiryNote[]
+  acknowledgementStatus      EnquiryAcknowledgementStatus?
+  acknowledgementAttemptedAt DateTime?
+  acknowledgementSentAt      DateTime?
+  acknowledgementError       String?
+
+  @@index([status, createdAt])
+}
+
+model EnquiryNote {
+  id        String   @id @default(uuid())
+  enquiryId String
+  enquiry   Enquiry  @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  author    String
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([enquiryId, createdAt])
+}
