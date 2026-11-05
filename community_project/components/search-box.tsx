@@ -1,0 +1,12 @@
+"use client";
+import {useState} from "react";
+import {Search,ArrowUpRight} from "lucide-react";
+import {integration} from "../lib/integrations";
+type Scope="catalogue"|"repository"|"website";
+export default function SearchBox({initial="catalogue"}:{initial?:Scope}){
+ const [scope,setScope]=useState<Scope>(initial);
+ const [query,setQuery]=useState("");
+ const action=scope==="catalogue"?integration.kohaSearch:scope==="repository"?integration.repositorySearch:"/search";
+ const field=scope==="catalogue"?"q":scope==="repository"?"query":"q";
+ return <div className="search-module"><div className="search-tabs" aria-label="Search source">{([["catalogue","Library catalogue"],["repository","E-Repository"],["website","Website"]] as [Scope,string][]).map(([id,label])=><button type="button" key={id} className={scope===id?"selected":""} onClick={()=>setScope(id)}>{label}</button>)}</div><form action={action} method="get" className="search-form"><Search size={22}/><input aria-label={"Search "+scope} name={field} value={query} onChange={e=>setQuery(e.target.value)} placeholder={scope==="catalogue"?"Search title, author, subject or ISBN":scope==="repository"?"Search publications and research":"Search library pages and services"} required/><button className="search-button" type="submit">Search <Search size={18}/></button></form><div className="search-bottom">{scope==="catalogue"?<><span>Search the existing Koha catalogue.</span><a href={integration.kohaCatalogue}>Advanced / catalogue search <ArrowUpRight size={13}/></a></>:scope==="repository"?<><span>Search the university’s institutional repository.</span><a href={integration.repository}>Open repository <ArrowUpRight size={13}/></a></>:<span>Find information on this new library website.</span>}</div></div>
+}
