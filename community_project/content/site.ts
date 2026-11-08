@@ -38,4 +38,20 @@ export const pages:PageRecord[] = [
  page("staff","Staff Directory","About","Find the right library team for your enquiry.","The library publishes directories for its academic, administrative and paraprofessional staff. Use the official listings for current staff details.","accprofile",[{label:"Academic staff",href:official("accprofile")},{label:"Administrative staff",href:official("adp")},{label:"Paraprofessional staff",href:official("parapprofiles")}]),
  page("opening-hours","Opening Hours","About","Plan your visit to one of our libraries.","Regular library hours are listed below. Poya days, public holidays, study leave and examinations may change the schedule.","opening-hours"),
  page("location","Location & Structure","About","Find the Main Library at Belihuloya.","The Main Library is located at Sabaragamuwa University of Sri Lanka in Belihuloya. For details of the building and layout, consult the official location page.","location"),
+ page("catalogue","Library Catalogue","Find Resources","Search the collection using the existing Online Public Access Catalogue.","The catalogue is managed by Koha. Search requests go to the public catalogue, which supplies authoritative bibliographic and availability information.",""),
+ page("repository","E-Repository","Find Resources","Explore research and institutional publications.","Search the university’s repository through its existing public search portal.",""),
+ page("databases","E-Databases","Find Resources","Discover scholarly databases and licensed resources.","The library publishes a list of electronic databases. Access arrangements vary by database and institution; consult the library for the current subscriptions and off-campus access.","e-databases"),
+ page("journals","E-Journals","Find Resources","Explore scholarly journals and publications.","Use the library’s journal and open-access resource listings to find research materials.","e-journals",[{label:"Open-access journals",href:official("free-online-journals")}]),
+ page("ebooks","E-Books & Open Access","Find Resources","Explore digital books and open educational materials.","The university maintains lists of electronic books and openly accessible book collections. Access conditions vary by provider.","e-books",[{label:"Open-access books",href:official("oa-books")}]),
+ page("past-papers","Past Examination Papers","Find Resources","Find examination material for your studies.","Past examination papers are listed among the library's periodical collections. Ask the library about the current digital or physical access arrangements.","periodicals"),
+ page("collections","Physical Collections","Find Resources","Discover lending, reference and special collections.","The library maintains distinct lending, reference, permanent reference and periodical collections for different study and research needs.","lending-section",[{label:"Lending section",href:official("lending-section")},{label:"Reference section",href:official("reference-section")},{label:"Permanent reference",href:official("pr-section")},{label:"Periodicals",href:official("periodicals")},{label:"Other collections",href:official("other-collections")}]),
+ page("government-publications","Government Publications","Find Resources","Explore government information resources.","Browse the library's published resource directory for government publications.","government-publications"),
+];
+export const quickLinks = [
+ {title:"Library Catalogue",desc:"Find books & check availability",href:"/catalogue",icon:"book"},
+ {title:"E-Repository",desc:"Explore university research",href:"/repository",icon:"archive"},
+ {title:"E-Databases",desc:"Access scholarly resources",href:"/databases",icon:"database"},
+ {title:"E-Journals",desc:"Explore academic journals",href:"/journals",icon:"journal"},
+ {title:"Past Papers",desc:"Find examination resources",href:"/past-papers",icon:"file"},
+ {title:"Useful Forms",desc:"Download library documents",href:"/downloads",icon:"download"},
 ];
