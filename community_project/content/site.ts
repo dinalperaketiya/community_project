@@ -55,3 +55,9 @@ export const quickLinks = [
  {title:"Past Papers",desc:"Find examination resources",href:"/past-papers",icon:"file"},
  {title:"Useful Forms",desc:"Download library documents",href:"/downloads",icon:"download"},
 ];
+export const services = [
+ {title:"Borrowing & membership",desc:"Learn how to join and use the collections.",href:"/membership",icon:"book"},
+ {title:"Research support",desc:"Find help with scholarly work and discovery.",href:"/research",icon:"search"},
+ {title:"Document supply",desc:"Request help accessing academic publications.",href:"/document-supply",icon:"file"},
+ {title:"Turnitin",desc:"Academic integrity and similarity checking.",href:"/turnitin",icon:"shield"},
+];
