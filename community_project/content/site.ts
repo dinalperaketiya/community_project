@@ -73,3 +73,8 @@ export const services = [
  {title:"Document supply",desc:"Request help accessing academic publications.",href:"/document-supply",icon:"file"},
  {title:"Turnitin",desc:"Academic integrity and similarity checking.",href:"/turnitin",icon:"shield"},
 ];
+export const highlights = [
+ {title:"Explore the library collections",category:"Resources",desc:"Discover the lending, reference and periodical collections.",href:"/collections"},
+ {title:"Make the most of digital resources",category:"E-resources",desc:"Find e-books, databases and electronic journals.",href:"/databases"},
+ {title:"Research and publication assistance",category:"Research",desc:"Discover research tools and library consultation services.",href:"/research"},
+];
