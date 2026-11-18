@@ -58,6 +58,13 @@ export const pages:PageRecord[] = [
  page("publication","Publication Support","Research Support","Guidance for scholarly publications and identifiers.","The official library website points authors toward Sri Lanka's ISBN, ISSN and ISMN services. Consult library staff about the appropriate publishing arrangements.","",[{label:"ISBN portal",href:"https://www.isbn.lk/"}]),
  page("training","Workshops & Orientation","Research Support","Build the skills to use library resources confidently.","The library publishes information on training, workshops and orientation. Contact staff for the next confirmed session.","libraining",[{label:"Orientation programmes",href:official("orientation")}]),
  page("consultations","Consultations","Research Support","Ask library staff for academic information support.","Library consultations can assist students and researchers in identifying resources. Contact the library to confirm an appointment and available services.","consultations"),
+ page("news","Library News","News & Projects","Updates, announcements and library initiatives.","Explore the library’s published news and official social channels for current announcements. No new dates or news items have been invented for this prototype.",""),
+ page("human-library","Human Library Project","News & Projects","Learn about the university’s human library initiative.","The official project page describes the library initiative and its activities.","hlp"),
+ page("outreach","Community Outreach","News & Projects","Library engagement beyond campus.","Explore the university’s published library outreach activities and programmes.","comout"),
+ page("quality","Quality Assurance","News & Projects","Library quality assurance and development.","The Library Quality Assurance Cell publishes information about its activities and improvement processes.","lqac",[{label:"Activities",href:official("activities")}]),
+ page("contact","Contact Us","Help & Contact","We are here to help with your library enquiries.","Contact the Main Library at Belihuloya by telephone or email. For current branch-specific contacts, use the official contact page.","contact-us"),
+ page("faq","Frequently Asked Questions","Help & Contact","Find answers to common library questions.","For personal account or overdue details, use your existing Koha account. The library can assist with membership, borrowing, resource access and other enquiries.",""),
+ page("feedback","Feedback","Help & Contact","Help us improve library services.","Email your suggestions to the library. A locally managed feedback form and secure submission workflow can be added with the administration system.",""),
 ];
 export const quickLinks = [
  {title:"Library Catalogue",desc:"Find books & check availability",href:"/catalogue",icon:"book"},
@@ -77,4 +84,10 @@ export const highlights = [
  {title:"Explore the library collections",category:"Resources",desc:"Discover the lending, reference and periodical collections.",href:"/collections"},
  {title:"Make the most of digital resources",category:"E-resources",desc:"Find e-books, databases and electronic journals.",href:"/databases"},
  {title:"Research and publication assistance",category:"Research",desc:"Discover research tools and library consultation services.",href:"/research"},
+];
+export const faq = [
+ ["How do I find a book?","Use the Library Catalogue search. You will be taken to Koha for authoritative records and availability."],
+ ["How do I access my library account?","Use the My Account page. Sign in only through the university-approved secure Koha portal."],
+ ["When is the Main Library open?","Normally 8:30 am–5:30 pm on weekdays, 8:30 am–4:30 pm on Saturdays. Holidays and examination periods may alter this."],
+ ["Can I access online resources off campus?","Access varies by resource. Contact the library for current arrangements."],
 ];
