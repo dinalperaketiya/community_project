@@ -1,0 +1,539 @@
+{
+  "sources": [
+    {
+      "slug": "vision-and-mission",
+      "status": "REVIEW",
+      "findings": "Faculty coverage differs between the vision page and the network page. This summary follows the network page; confirm the current allocation. Summaries, not official verbatim statements. Administrator to confirm current institutional wording. Exact branch addresses, accessibility details and direct contacts are absent from these sources. Do not infer them. Image reuse clearance for production is not verified."
+    },
+    {
+      "slug": "librarians-message",
+      "status": "OUTDATED",
+      "findings": "The older message is signed T. N. Neighsoorei, but accprofile identifies an Acting Librarian. Neither source gives an update date. Appointment and spelling require confirmation. Image reuse clearance for production is not verified."
+    },
+    {
+      "slug": "history",
+      "status": "REVIEW",
+      "findings": "Source contains conflicting institutional chronology and an undated collection count of 81,518. Current collection totals and disputed university establishment chronology are intentionally omitted. Gallery captions and dates need confirmation. Image reuse clearance for production is not verified."
+    },
+    {
+      "slug": "library-network",
+      "status": "REVIEW",
+      "findings": "Faculty coverage differs between the vision page and the network page. This summary follows the network page; confirm the current allocation. Exact branch addresses, accessibility details and direct contacts are absent from these sources. Do not infer them. Image reuse clearance for production is not verified."
+    },
+    {
+      "slug": "opening-hours",
+      "status": "REVIEW",
+      "findings": "The source has no effective date. No dated holiday calendar is supplied; no holiday dates have been invented. Image reuse clearance for production is not verified."
+    },
+    {
+      "slug": "location",
+      "status": "REVIEW",
+      "findings": "The building plan is undated. Confirm current layout, accessible entry and route details. No coordinates or step-free access claims are inferred. Image reuse clearance for production is not verified."
+    },
+    {
+      "slug": "accprofile",
+      "status": "REVIEW",
+      "findings": "The older message is signed T. N. Neighsoorei, but accprofile identifies an Acting Librarian. Neither source gives an update date. Appointment and spelling require confirmation. Public professional contact information only. Appointments and study-leave status have no source update date. Academic page lists Nawarathne twice with two roles. Paraprofessional source has headings but empty profiles and broken images. Image reuse clearance for production is not verified."
+    },
+    {
+      "slug": "adp",
+      "status": "REVIEW",
+      "findings": "Public professional contact information only. Appointments and study-leave status have no source update date. Academic page lists Nawarathne twice with two roles. Paraprofessional source has headings but empty profiles and broken images. Image reuse clearance for production is not verified."
+    },
+    {
+      "slug": "parapprofiles",
+      "status": "MISSING",
+      "findings": "Public professional contact information only. Appointments and study-leave status have no source update date. Academic page lists Nawarathne twice with two roles. Paraprofessional source has headings but empty profiles and broken images. Image reuse clearance for production is not verified."
+    }
+  ],
+  "images": [
+    {
+      "key": "history5",
+      "url": "https://www.sab.ac.lk/lib/sites/default/files/gallery/5.jpg",
+      "alt": "Historical photograph from the official SUSL Library archive; event and date unconfirmed"
+    },
+    {
+      "key": "history6",
+      "url": "https://www.sab.ac.lk/lib/sites/default/files/gallery/6.jpg",
+      "alt": "Historical photograph from the official SUSL Library archive; event and date unconfirmed"
+    },
+    {
+      "key": "building-plan",
+      "url": "https://www.sab.ac.lk/lib/sites/default/files/gallery/13.png",
+      "alt": "Published Main Library plan showing reading areas, collections, counters and facilities"
+    },
+    {
+      "key": "nawarathne",
+      "url": "https://www.sab.ac.lk/lib/sites/default/files/gallery/Staff_profile_photos/Accademic_staff/nawa2.jpg",
+      "alt": "Dr. I. M. Nawarathne"
+    },
+    {
+      "key": "ratnayake",
+      "url": "https://www.sab.ac.lk/lib/sites/default/files/gallery/Staff_profile_photos/Accademic_staff/mano2.png",
+      "alt": "Mr. A. R. M. M. Ratnayake"
+    },
+    {
+      "key": "wijewickrema",
+      "url": "https://www.sab.ac.lk/lib/sites/default/files/gallery/Staff_profile_photos/Accademic_staff/manjula2.jpg",
+      "alt": "Dr. Manjula Wijewickrema"
+    },
+    {
+      "key": "fernando",
+      "url": "https://www.sab.ac.lk/lib/sites/default/files/gallery/Staff_profile_photos/Accademic_staff/HcUCL0277.jpg",
+      "alt": "Mr. I. D. K. L. Fernando"
+    },
+    {
+      "key": "warnasooriya",
+      "url": "https://www.sab.ac.lk/lib/sites/default/files/gallery/Staff_profile_photos/Accademic_staff/my%20bust%20image.jpeg",
+      "alt": "Mrs. Thrishala Warnasooriya"
+    },
+    {
+      "key": "siriweera",
+      "url": "https://www.sab.ac.lk/lib/sites/default/files/4f94eb84-ce22-428f-892e-eb56c8209ca7.jpg",
+      "alt": "Ms. H. P. K. N. D. Siriweera, Senior Assistant Registrar (Library Services)"
+    }
+  ],
+  "pages": [
+    {
+      "slug": "about",
+      "document": {
+        "title": "About the Library",
+        "intro": "A shared space for learning, discovery and research.",
+        "navLabel": "About the Library",
+        "navOrder": 0,
+        "seoTitle": "About the Library",
+        "seoDescription": "A shared space for learning, discovery and research.",
+        "sourceUrls": [
+          "https://www.sab.ac.lk/lib/vision-and-mission",
+          "https://www.sab.ac.lk/lib/library-network"
+        ],
+        "reviewNotes": "Faculty coverage differs between the vision page and the network page. This summary follows the network page; confirm the current allocation.",
+        "sections": [
+          {
+            "kind": "text",
+            "title": "Knowledge at the heart of campus",
+            "body": "The Main Library and three faculty libraries support the academic community at Sabaragamuwa University of Sri Lanka. Together, they provide access to print and electronic information for learning and research.",
+            "imageId": ""
+          },
+          {
+            "kind": "vision",
+            "title": "Our purpose",
+            "vision": "Connect the university community to information in many formats, both on campus and remotely, and adapt library services to changing learning needs.",
+            "mission": "Support critical thinking, creativity and research through focused collections and help users find, evaluate and use information effectively."
+          },
+          {
+            "kind": "text",
+            "title": "A network of support",
+            "body": "The Main Library serves Social Sciences and Languages, Geomatics, Applied Sciences and Technology. Faculty libraries serve Agricultural Sciences, Management Studies and Medicine.",
+            "imageId": ""
+          }
+        ]
+      }
+    },
+    {
+      "slug": "vision-mission",
+      "document": {
+        "title": "Vision & Mission",
+        "intro": "Information that supports independent thought and a community of learners.",
+        "navLabel": "Vision & Mission",
+        "navOrder": 1,
+        "seoTitle": "Vision & Mission",
+        "seoDescription": "Information that supports independent thought and a community of learners.",
+        "sourceUrls": [
+          "https://www.sab.ac.lk/lib/vision-and-mission"
+        ],
+        "reviewNotes": "Summaries, not official verbatim statements. Administrator to confirm current institutional wording.",
+        "sections": [
+          {
+            "kind": "vision",
+            "title": "A purpose that guides our work",
+            "vision": "Connect the university community to information in many formats, both on campus and remotely, and adapt library services to changing learning needs.",
+            "mission": "Support critical thinking, creativity and research through focused collections and help users find, evaluate and use information effectively."
+          },
+          {
+            "kind": "text",
+            "title": "Learning through information",
+            "body": "The library develops collections for academic, creative and research interests and teaches users to locate and use resources. These are summaries; the official source provides the institution\u2019s published wording.",
+            "imageId": ""
+          }
+        ]
+      }
+    },
+    {
+      "slug": "librarian",
+      "document": {
+        "title": "Librarian\u2019s Message",
+        "intro": "A welcome from the library leadership.",
+        "navLabel": "Librarian\u2019s Message",
+        "navOrder": 2,
+        "seoTitle": "Librarian\u2019s Message",
+        "seoDescription": "A welcome from the library leadership.",
+        "sourceUrls": [
+          "https://www.sab.ac.lk/lib/accprofile",
+          "https://www.sab.ac.lk/lib/librarians-message"
+        ],
+        "reviewNotes": "The older message is signed T. N. Neighsoorei, but accprofile identifies an Acting Librarian. Neither source gives an update date. Appointment and spelling require confirmation.",
+        "sections": [
+          {
+            "kind": "message",
+            "title": "Learning, innovation and discovery",
+            "name": "Dr. I. M. Nawarathne",
+            "role": "Acting Librarian \u2014 as listed in the official academic directory",
+            "imageId": "asset:nawarathne",
+            "body": "The Acting Librarian\u2019s welcome describes an evolving library focused on strengthening collections, digital access and research support. It emphasizes the team\u2019s commitment to accessible, user-focused services and invites feedback and collaboration from the university community.\n\nThis is a summary of the welcome published in the academic staff directory. Read the official source for the complete message."
+          },
+          {
+            "kind": "text",
+            "title": "About this welcome",
+            "body": "The separate librarian\u2019s-message page is signed by Mrs. T. N. Neighsoorei. This page instead summarizes the Acting Librarian\u2019s welcome in the academic directory, which identifies Dr. I. M. Nawarathne. Please consult the library for current leadership information.",
+            "imageId": ""
+          }
+        ]
+      }
+    },
+    {
+      "slug": "branches",
+      "document": {
+        "title": "Library Network",
+        "intro": "Four libraries, one university community.",
+        "navLabel": "Library Network",
+        "navOrder": 3,
+        "seoTitle": "Library Network",
+        "seoDescription": "Four libraries, one university community.",
+        "sourceUrls": [
+          "https://www.sab.ac.lk/lib/library-network",
+          "https://www.sab.ac.lk/lib/vision-and-mission"
+        ],
+        "reviewNotes": "Exact branch addresses, accessibility details and direct contacts are absent from these sources. Do not infer them.",
+        "sections": [
+          {
+            "kind": "branches",
+            "title": "Find your library",
+            "branches": [
+              {
+                "name": "Main Library",
+                "body": "Supports Social Sciences and Languages, Geomatics, Applied Sciences and Technology.",
+                "address": "Main university premises, Belihuloya",
+                "phone": "+94 45 228 0045",
+                "email": "library@lib.sab.ac.lk",
+                "imageId": ""
+              },
+              {
+                "name": "Faculty Library of Agricultural Sciences",
+                "body": "Library support for the Faculty of Agricultural Sciences.",
+                "address": "",
+                "phone": "+94 45 228 0072",
+                "email": "",
+                "imageId": ""
+              },
+              {
+                "name": "Faculty Library of Management Studies",
+                "body": "Library support for the Faculty of Management Studies.",
+                "address": "",
+                "phone": "",
+                "email": "",
+                "imageId": ""
+              },
+              {
+                "name": "Faculty Library of Medicine",
+                "body": "Library support for the Faculty of Medicine.",
+                "address": "",
+                "phone": "",
+                "email": "",
+                "imageId": ""
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "slug": "history",
+      "document": {
+        "title": "History",
+        "intro": "From early collections to a university library network.",
+        "navLabel": "History",
+        "navOrder": 4,
+        "seoTitle": "History",
+        "seoDescription": "From early collections to a university library network.",
+        "sourceUrls": [
+          "https://www.sab.ac.lk/lib/history"
+        ],
+        "reviewNotes": "Source contains conflicting institutional chronology and an undated collection count of 81,518. Current collection totals and disputed university establishment chronology are intentionally omitted. Gallery captions and dates need confirmation.",
+        "sections": [
+          {
+            "kind": "text",
+            "title": "Our beginnings",
+            "body": "The official history traces the library to the Sabaragamuwa Affiliated University College and credits Mrs. T. N. Neighsoorei with developing its early services.",
+            "imageId": ""
+          },
+          {
+            "kind": "timeline",
+            "title": "Milestones in our development",
+            "events": [
+              {
+                "year": "1993",
+                "title": "Foundation stone",
+                "body": "The library\u2019s history dates the foundation stone for a new building to 16 September 1993.",
+                "imageId": ""
+              },
+              {
+                "year": "1995",
+                "title": "Central Library at Belihuloya",
+                "body": "A separate Central Library building was established on 15 September 1995.",
+                "imageId": ""
+              },
+              {
+                "year": "1996",
+                "title": "Growing faculty services",
+                "body": "Assistant librarians were appointed to support the Applied Sciences and Agriculture faculty libraries.",
+                "imageId": ""
+              },
+              {
+                "year": "1998",
+                "title": "More space for reading",
+                "body": "An adjoining two-storey building added student reading space.",
+                "imageId": ""
+              },
+              {
+                "year": "2001",
+                "title": "Agricultural Sciences moves",
+                "body": "The Agricultural Sciences Library moved from Rahangala to Kinchigune, Belihuloya.",
+                "imageId": ""
+              },
+              {
+                "year": "2007",
+                "title": "Towards automation",
+                "body": "An assistant librarian was appointed to support automation of library services.",
+                "imageId": ""
+              },
+              {
+                "year": "2008",
+                "title": "Applied Sciences joins the Main Library",
+                "body": "In March, the Applied Sciences Library moved from Buttala into the Central Library at Belihuloya.",
+                "imageId": ""
+              }
+            ]
+          },
+          {
+            "kind": "gallery",
+            "title": "From the official library archive",
+            "items": [
+              {
+                "imageId": "asset:history5",
+                "caption": "Historical photograph from the official library archive. Date and event not supplied."
+              },
+              {
+                "imageId": "asset:history6",
+                "caption": "Historical photograph from the official library archive. Date and event not supplied."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "slug": "staff",
+      "document": {
+        "title": "Staff Directory",
+        "intro": "Meet the people who support learning and research.",
+        "navLabel": "Staff Directory",
+        "navOrder": 5,
+        "seoTitle": "Staff Directory",
+        "seoDescription": "Meet the people who support learning and research.",
+        "sourceUrls": [
+          "https://www.sab.ac.lk/lib/accprofile",
+          "https://www.sab.ac.lk/lib/adp",
+          "https://www.sab.ac.lk/lib/parapprofiles"
+        ],
+        "reviewNotes": "Public professional contact information only. Appointments and study-leave status have no source update date. Academic page lists Nawarathne twice with two roles. Paraprofessional source has headings but empty profiles and broken images.",
+        "sections": [
+          {
+            "kind": "staff",
+            "title": "Academic staff",
+            "category": "Academic",
+            "profiles": [
+              {
+                "name": "Dr. I. M. Nawarathne",
+                "role": "Acting Librarian; Deputy Librarian / Agricultural Sciences",
+                "email": "nawarathne@lib.sab.ac.lk",
+                "imageId": "asset:nawarathne",
+                "profileUrl": "https://www.sab.ac.lk/lib/dr-im-nawarathne",
+                "body": ""
+              },
+              {
+                "name": "Mr. A. R. M. M. Ratnayake",
+                "role": "Senior Assistant Librarian (Grade I) / Management Studies",
+                "email": "mano@lib.sab.ac.lk",
+                "imageId": "asset:ratnayake",
+                "profileUrl": "https://www.sab.ac.lk/lib/mr-armm-ratnayake",
+                "body": ""
+              },
+              {
+                "name": "Dr. Manjula Wijewickrema",
+                "role": "Senior Assistant Librarian (Grade I) / Medicine",
+                "email": "manju@lib.sab.ac.lk",
+                "imageId": "asset:wijewickrema",
+                "profileUrl": "https://www.sab.ac.lk/staff-directory/85",
+                "body": ""
+              },
+              {
+                "name": "Mr. I. D. K. L. Fernando",
+                "role": "Senior Assistant Librarian (Grade I) \u2014 on study leave",
+                "email": "kusala@lib.sab.ac.lk",
+                "imageId": "asset:fernando",
+                "profileUrl": "https://www.sab.ac.lk/staff-directory/533",
+                "body": ""
+              },
+              {
+                "name": "Mrs. Thrishala Warnasooriya",
+                "role": "Assistant Librarian",
+                "email": "thrishala@lib.sab.ac.lk",
+                "imageId": "asset:warnasooriya",
+                "profileUrl": "https://www.sab.ac.lk/staff-directory/535",
+                "body": ""
+              }
+            ]
+          },
+          {
+            "kind": "staff",
+            "title": "Administrative staff",
+            "category": "Administration",
+            "profiles": [
+              {
+                "name": "Ms. H. P. K. N. D. Siriweera",
+                "role": "Senior Assistant Registrar (Library Services)",
+                "email": "ar@lib.sab.ac.lk",
+                "imageId": "asset:siriweera",
+                "profileUrl": "https://www.sab.ac.lk/lib/ms-hpknd-siriweera",
+                "body": ""
+              }
+            ]
+          },
+          {
+            "kind": "staff",
+            "title": "Paraprofessional staff",
+            "category": "Paraprofessional",
+            "profiles": []
+          }
+        ]
+      }
+    },
+    {
+      "slug": "opening-hours",
+      "document": {
+        "title": "Opening Hours",
+        "intro": "Plan a visit to the library or a service counter.",
+        "navLabel": "Opening Hours",
+        "navOrder": 6,
+        "seoTitle": "Opening Hours",
+        "seoDescription": "Plan a visit to the library or a service counter.",
+        "sourceUrls": [
+          "https://www.sab.ac.lk/lib/opening-hours"
+        ],
+        "reviewNotes": "The source has no effective date. No dated holiday calendar is supplied; no holiday dates have been invented.",
+        "sections": [
+          {
+            "kind": "hours",
+            "title": "Regular opening hours",
+            "rows": [
+              {
+                "name": "Main Library",
+                "weekdays": "8:30 am \u2013 5:30 pm",
+                "saturday": "8:30 am \u2013 4:30 pm",
+                "sunday": "Closed",
+                "note": "During study leave and examinations: weekdays until 8:00 pm; Sundays 8:15 am\u201312:15 pm. Confirm before visiting."
+              },
+              {
+                "name": "Lending counter",
+                "weekdays": "8:30 am \u2013 5:30 pm",
+                "saturday": "8:30 am \u2013 4:30 pm",
+                "sunday": "Closed",
+                "note": "Closed on Poya days and public holidays."
+              },
+              {
+                "name": "Reference returns",
+                "weekdays": "8:30 am \u2013 10:00 am",
+                "saturday": "8:30 am \u2013 10:00 am",
+                "sunday": "Closed",
+                "note": "Closed on Poya days and public holidays."
+              },
+              {
+                "name": "Reference issuing",
+                "weekdays": "2:00 pm \u2013 5:30 pm",
+                "saturday": "2:00 pm \u2013 4:30 pm",
+                "sunday": "Closed",
+                "note": "Closed on Poya days and public holidays."
+              },
+              {
+                "name": "Agricultural Sciences",
+                "weekdays": "8:00 am \u2013 6:00 pm",
+                "saturday": "8:00 am \u2013 5:00 pm",
+                "sunday": "Closed",
+                "note": "Public holidays: closed. Examination and study-leave hours may change."
+              },
+              {
+                "name": "Management Studies",
+                "weekdays": "8:00 am \u2013 4:00 pm",
+                "saturday": "Closed",
+                "sunday": "Closed",
+                "note": "Public holidays: closed. Examination and study-leave hours may change."
+              },
+              {
+                "name": "Medicine",
+                "weekdays": "8:00 am \u2013 4:00 pm",
+                "saturday": "Closed",
+                "sunday": "Closed",
+                "note": "Public holidays: closed. Examination and study-leave hours may change."
+              }
+            ],
+            "exceptions": []
+          },
+          {
+            "kind": "text",
+            "title": "Before you visit",
+            "body": "Hours follow the published university schedule. Poya days, public holidays, study leave and examinations can change opening arrangements. Contact the library to confirm any special schedule.",
+            "imageId": ""
+          }
+        ]
+      }
+    },
+    {
+      "slug": "location",
+      "document": {
+        "title": "Location & Structure",
+        "intro": "Visit the Main Library in Belihuloya.",
+        "navLabel": "Location & Structure",
+        "navOrder": 7,
+        "seoTitle": "Location & Structure",
+        "seoDescription": "Visit the Main Library in Belihuloya.",
+        "sourceUrls": [
+          "https://www.sab.ac.lk/lib/location"
+        ],
+        "reviewNotes": "The building plan is undated. Confirm current layout, accessible entry and route details. No coordinates or step-free access claims are inferred.",
+        "sections": [
+          {
+            "kind": "location",
+            "title": "Find the Main Library",
+            "address": "Sabaragamuwa University of Sri Lanka, P.O. Box 02, Belihuloya 70140, Sri Lanka",
+            "body": "The Main Library is within the university\u2019s main premises. The university is approximately 15 km from Balangoda, on Samanalawewa Road about 500 m from Pambahinna Junction on the Colombo\u2013Badulla road. Distances are approximate, as published by the university.",
+            "phone": "+94 45 228 0045",
+            "email": "library@lib.sab.ac.lk",
+            "directionsUrl": "",
+            "imageId": "asset:building-plan",
+            "buildings": [
+              {
+                "name": "Reading and collections",
+                "body": "The published plan identifies lending and reference sections, periodicals, special collections, a permanent reference collection, newspapers and a reading hall."
+              },
+              {
+                "name": "Services and facilities",
+                "body": "The plan marks circulation, photocopy services, administration, a binding unit, computer pool, cloakroom and toilets. Confirm current layout and accessibility with library staff."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
