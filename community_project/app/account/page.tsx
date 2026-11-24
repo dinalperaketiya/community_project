@@ -1,0 +1,5 @@
+import Link from "next/link";
+import {ShieldCheck, UserRound, ExternalLink, ArrowLeft} from "lucide-react";
+import {integration,secureLoginUrl} from "../../lib/integrations";
+export const metadata={title:"My Account"};
+export default function Account(){const login=secureLoginUrl();return <section className="wrap account-page"><div className="account-card"><div className="large-icon"><UserRound size={38}/></div><h1>My library account</h1><p>Manage your loans, reservations and library account through the university’s existing Koha system.</p><div className="notice"><ShieldCheck size={23}/><div><strong>Sign in through Koha</strong><p>This website does not store or request your library password.</p></div></div>{login?<a className="button primary" href={login}>Continue to secure Koha login <ExternalLink size={17}/></a>:<><p className="muted">The secure patron-login address has not yet been configured. Do not enter a password on an insecure page.</p><a className="button primary" href={integration.kohaCatalogue}>Open existing catalogue <ExternalLink size={17}/></a></>}<Link href="/" className="text-link"><ArrowLeft size={16}/> Back to library</Link></div></section>}
