@@ -1,0 +1,16 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const data=readFileSync(new URL('../content/site.ts',import.meta.url),'utf8');
+test('All navigation page slugs have content records',()=>{
+ const nav=data.split('export const nav = [')[1].split('];')[0];
+ const slugs=[...nav.matchAll(/\["[^"]+","([^"]+)"\]/g)].map(m=>m[1]);
+ const records=new Set([...data.matchAll(/page\("([^"]+)"/g)].map(m=>m[1]));
+ assert.ok(slugs.length>25);
+ for(const slug of slugs)assert.ok(records.has(slug),slug);
+ assert.equal(records.size,slugs.length);
+});
+test('No fake patron password form',()=>{
+ const account=readFileSync(new URL('../app/account/page.tsx',import.meta.url),'utf8');
+ assert.ok(!account.includes('type="password"'));
+});
