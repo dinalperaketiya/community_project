@@ -8,6 +8,7 @@ export const site = {
   phone:"+94 45 228 0045",
   email:"library@lib.sab.ac.lk",
   heroImage:"/campus-banner.png",
+  officialLogo:"/official-logo.png",
   official:"https://www.sab.ac.lk/lib/",
   universityUrl:"https://www.sab.ac.lk/",
   mainHours:"8:30 am – 5:30 pm",
