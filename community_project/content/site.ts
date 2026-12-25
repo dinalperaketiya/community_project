@@ -17,7 +17,7 @@ export const site = {
 };
 const official=(slug:string)=>"https://www.sab.ac.lk/lib/"+slug;
 export const hours = [
- {name:"Main Library",weekdays:"8:30 am – 5:30 pm",saturday:"8:30 am – 4:30 pm",sunday:"Closed",note:"Extended weekday hours during study leave and examinations."},
+ {name:"Main Library",weekdays:"8:30 am – 5:30 pm",saturday:"8:30 am – 4:30 pm",sunday:"Closed",note:"Extended weekday hours during study leave and examinations; Sunday may open 8:15 am–12:15 pm."},
  {name:"Agricultural Sciences Library",weekdays:"8:00 am – 6:00 pm",saturday:"8:00 am – 5:00 pm",sunday:"Closed",note:"Exam-period hours may vary."},
  {name:"Management Studies Library",weekdays:"8:00 am – 4:00 pm",saturday:"Closed",sunday:"Closed",note:"Exam-period hours may vary."},
  {name:"Medicine Library",weekdays:"8:00 am – 4:00 pm",saturday:"Closed",sunday:"Closed",note:"Exam-period hours may vary."},
@@ -91,5 +91,5 @@ export const faq = [
  ["How do I find a book?","Use the Library Catalogue search. You will be taken to Koha for authoritative records and availability."],
  ["How do I access my library account?","Use the My Account page. Sign in only through the university-approved secure Koha portal."],
  ["When is the Main Library open?","Normally 8:30 am–5:30 pm on weekdays, 8:30 am–4:30 pm on Saturdays. Holidays and examination periods may alter this."],
- ["Can I access online resources off campus?","Access varies by resource. Contact the library for current arrangements."],
+ ["Can I access online resources off campus?","Access varies by resource. Contact the library or consult the electronic resource listing for current arrangements."],
 ];
