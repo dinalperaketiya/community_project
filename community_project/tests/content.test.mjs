@@ -14,3 +14,8 @@ test('No fake patron password form',()=>{
  const account=readFileSync(new URL('../app/account/page.tsx',import.meta.url),'utf8');
  assert.ok(!account.includes('type="password"'));
 });
+test('Verified search inputs are kept separate',()=>{
+ const src=readFileSync(new URL('../components/search-box.tsx',import.meta.url),'utf8');
+ assert.match(src,/integration.kohaSearch/);
+ assert.match(src,/integration.repositorySearch/);
+});
