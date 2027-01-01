@@ -1,59 +1,64 @@
-# SuslLibraryPortal
+# SUSL Library Portal
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.27.
+A frontend-only library portal for Sabaragamuwa University of Sri Lanka, built with Angular. Catalogue and account screens currently use sample data; sign-in is a UI preview and does not connect to an authentication service.
 
-## Development server
+## Run it locally
 
-To start a local development server, run:
-
-```bash
-ng serve
-```
-
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+Install Git, Node.js, and npm first. Then clone the repository and install its dependencies:
 
 ```bash
-ng generate component component-name
+git clone https://github.com/dinalperaketiya/community_project.git
+cd community_project
+npm install
+npm start
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Open the local address printed in the terminal. To stop the development server, press `Ctrl+C` in that terminal.
+
+## Team workflow: use branches
+
+**Do not commit or push directly to `main`.** Make your changes on a separate branch and open a pull request to merge them into `main`.
+
+Before starting a new task, update your local `main`, then create a branch for your work:
 
 ```bash
-ng generate --help
+git switch main
+git pull --ff-only origin main
+git switch -c feature/short-task-name
 ```
 
-## Building
-
-To build the project run:
+For example:
 
 ```bash
-ng build
+git switch -c feature/catalogue-search
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+Save and push your work on that branch:
 
 ```bash
-ng test
+git add .
+git commit -m "Improve catalogue search"
+git push -u origin feature/catalogue-search
 ```
 
-## Running end-to-end tests
+Then open GitHub and create a pull request from your branch into `main`. Ask a teammate to review it before it is merged.
 
-For end-to-end (e2e) testing, run:
+### Get new `main` updates while working
+
+If your feature branch is already in progress, fetch the latest updates and merge them into your feature branch:
 
 ```bash
-ng e2e
+git fetch origin
+git switch feature/catalogue-search
+git merge origin/main
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+Resolve any conflicts, commit the resolution if Git asks, then push your feature branch again. Do not switch to `main` to make project changes or push commits there.
 
-## Additional Resources
+## Build
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+To create a production build, run:
+
+```bash
+npm run build
+```
