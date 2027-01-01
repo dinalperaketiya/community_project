@@ -1,0 +1,14 @@
+:host { display:block; }
+.library-footer { margin-top:38px; background:var(--brand-deep); color:#fff; text-align:center; }
+.footer-strip { height:7px; background:linear-gradient(90deg,var(--gold) 0 26%,#f7e293 26% 32%,var(--gold) 32% 100%); }
+.footer-main { padding:24px 0 26px; }
+.footer-title { color:#fff; font-size:1.06rem; font-weight:750; }
+.footer-links { display:flex; justify-content:center; gap:22px; margin:13px 0; font-size:.86rem; }
+.footer-links a { color:#f8e6a0; }
+.footer-links a:hover { color:#fff; }
+.footer-meta { color:#eadede; font-size:.79rem; }
+.footer-meta span { padding-inline:5px; color:var(--gold); }
+@media (max-width:500px) {
+  .footer-links { gap:10px 16px; flex-wrap:wrap; }
+  .footer-title { font-size:.92rem; }
+}

@@ -1,0 +1,7 @@
+:host { display:block; }
+.placeholder-page { padding:20px 0 30px; }
+.breadcrumb { display:flex; align-items:center; gap:9px; min-height:40px; padding:8px 14px; background:#fffaf0; border:1px solid #eee5d3; border-radius:10px; color:#71645e; }
+.breadcrumb strong { color:var(--brand); font-weight:650; }
+.placeholder-content { min-height:390px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:35px 22px; margin-top:20px; }
+.placeholder-content h1 { margin:10px 0; color:var(--brand); font-size:clamp(1.8rem,4vw,2.65rem); letter-spacing:-.04em; }
+.placeholder-content p { max-width:600px; margin:0 0 22px; color:#6e625d; line-height:1.7; }

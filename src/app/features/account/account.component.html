@@ -1,0 +1,103 @@
+<section class="account-layout container">
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a routerLink="/">Home</a><span>›</span><a routerLink="/dashboard">Library member</a><span>›</span><strong>{{ title }}</strong>
+  </nav>
+
+  <div class="account-columns">
+    <aside class="account-sidebar" aria-label="Library account navigation">
+      <nav class="side-main">
+        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact:true}">Home</a>
+        <a routerLink="/dashboard" class="active" aria-current="page">My Account</a>
+        <a routerLink="/catalogue" [queryParams]="{advanced: true}">Advanced Search</a>
+        <a routerLink="/libraries">Location &amp; structure</a>
+        <a routerLink="/e-databases">Databases</a>
+      </nav>
+      <nav class="account-nav">
+        <a routerLink="/dashboard" routerLinkActive="active" [routerLinkActiveOptions]="{exact:true}">Summary</a>
+        <a routerLink="/account/charges" routerLinkActive="active">Charges</a>
+        <a routerLink="/account/personal-details" routerLinkActive="active">Personal details</a>
+        <a routerLink="/account/tags" routerLinkActive="active">Tags</a>
+        <a routerLink="/account/change-password" routerLinkActive="active">Change password</a>
+        <a routerLink="/account/search-history" routerLinkActive="active">Search history</a>
+        <a routerLink="/account/checkout-history" routerLinkActive="active">Checkout history</a>
+        <a routerLink="/account/purchase-suggestions" routerLinkActive="active">Purchase suggestions</a>
+        <a routerLink="/account/messaging" routerLinkActive="active">Messaging</a>
+        <a routerLink="/account/lists" routerLinkActive="active">Lists</a>
+      </nav>
+    </aside>
+
+    <main class="account-content panel">
+      @if (view === 'summary') {
+        <h2>Your summary</h2>
+        <p class="greeting">Hello, Library member.</p>
+        <a routerLink="/login">Sign in to a different account</a>
+        <div class="preview-note">Account information shown here is sample content for this frontend preview.</div>
+        <section class="account-summary">
+          <div class="account-stat"><span>Checked out</span><strong>0 items</strong></div>
+          <div class="account-stat"><span>On hold</span><strong>0 items</strong></div>
+          <div class="account-stat"><span>Outstanding charges</span><strong>0.00</strong></div>
+        </section>
+        <section class="account-table-block">
+          <h3>Checked out (0)</h3>
+          <div class="table-empty">You have nothing checked out.</div>
+        </section>
+      } @else if (view === 'charges') {
+        <h2>Your charges</h2>
+        <a class="filter-link" href="#charges">▽ Show all transactions</a>
+        <div class="table-wrap" id="charges">
+          <table><thead><tr><th>Created</th><th>Updated</th><th>Type</th><th>Description</th><th>Amount</th><th>Amount outstanding</th></tr></thead>
+            <tbody><tr><td colspan="6" class="empty-cell">No data available in table</td></tr></tbody>
+            <tfoot><tr><td colspan="4"></td><th>Total due</th><td>0.00</td></tr></tfoot>
+          </table>
+        </div>
+      } @else if (view === 'personal') {
+        <h2>Your personal details</h2>
+        <p class="subheading">Library</p>
+        <dl class="details-list">
+          <div><dt>Home library</dt><dd>Main Library</dd></div>
+          <div><dt>Category</dt><dd>Student</dd></div>
+          <div><dt>Account status</dt><dd>Preview profile</dd></div>
+        </dl>
+        <p class="subheading">Contact details</p>
+        <div class="preview-note">Personal information is not connected in this frontend preview.</div>
+      } @else if (view === 'tags') {
+        <h2>Your tags</h2>
+        <div class="table-empty">You have not added any tags.</div>
+      } @else if (view === 'password') {
+        <h2>Change password</h2>
+        <div class="info-note">Password updates are handled by the library’s secure account service. This frontend preview does not change or store passwords.</div>
+      } @else if (view === 'searches') {
+        <h2>Search history</h2>
+        <div class="tabs"><span class="selected">Catalog</span><span>Authority</span></div>
+        <h3 class="table-heading">Previous sessions</h3>
+        <div class="table-wrap"><table><thead><tr><th>Date</th><th>Search</th><th>Results</th></tr></thead><tbody><tr><td colspan="3" class="empty-cell">No saved searches.</td></tr></tbody></table></div>
+      } @else if (view === 'checkouts') {
+        <h2>Checkout history</h2>
+        <div class="table-empty">No checkout history is available in this preview.</div>
+      } @else if (view === 'suggestions') {
+        <h2>Your purchase suggestions</h2>
+        <div class="info-note blue">You have no pending purchase suggestions.</div>
+        <a class="new-suggestion" routerLink="/catalogue">＋ Find a title to suggest</a>
+      } @else if (view === 'messaging') {
+        <h2>Your messaging settings</h2>
+        <div class="table-wrap">
+          <table><thead><tr><th>Message type</th><th>Days in advance</th><th>Email</th><th>SMS</th></tr></thead>
+            <tbody>
+              <tr><td>Advance notice</td><td>—</td><td>Not set</td><td>Not set</td></tr>
+              <tr><td>Hold reminder</td><td>—</td><td>Not set</td><td>Not set</td></tr>
+              <tr><td>Item due</td><td>—</td><td>Not set</td><td>Not set</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">Messaging preferences are displayed for layout preview only.</p>
+      } @else if (view === 'lists') {
+        <h2>Lists</h2>
+        <div class="tabs">
+          <button type="button" [class.selected]="listMode === 'mine'" (click)="listMode = 'mine'">Your lists</button>
+          <button type="button" [class.selected]="listMode === 'public'" (click)="listMode = 'public'">Public lists</button>
+        </div>
+        <div class="table-empty">{{ listMode === 'mine' ? 'No private lists.' : 'No public lists to display.' }}</div>
+      }
+    </main>
+  </div>
+</section>

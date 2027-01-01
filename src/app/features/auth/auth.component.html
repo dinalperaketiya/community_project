@@ -1,0 +1,20 @@
+<main class="auth-page container">
+  <nav class="breadcrumb"><a routerLink="/">Home</a><span>›</span><strong>Log in to your account</strong></nav>
+  <section class="auth-panel panel">
+    <h1>Sign in to your library account</h1>
+    <form (ngSubmit)="signIn()">
+      <label for="card-number">Card number or username:</label>
+      <input id="card-number" name="cardNumber" [(ngModel)]="cardNumber" autocomplete="username">
+      <label for="password">Password:</label>
+      <input id="password" name="password" type="password" [(ngModel)]="password" autocomplete="current-password">
+      <button class="btn" type="submit">Sign in</button>
+      @if (submitted) {
+        <p class="preview-message" role="status">This frontend preview is not connected to the library account service.</p>
+      }
+    </form>
+    <h2>Don't have a password yet?</h2>
+    <p>If you need help signing in, contact the library circulation desk.</p>
+    <h2>Don't have a library card?</h2>
+    <p>Visit your local library to ask about registration.</p>
+  </section>
+</main>
