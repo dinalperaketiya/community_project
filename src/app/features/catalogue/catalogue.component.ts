@@ -1,2 +1,133 @@
-import { Component } from '@angular/core'; import { FormsModule } from '@angular/forms'; import { ActivatedRoute } from '@angular/router'; import { CatalogueService } from '../../core/services/catalogue.service'; import { BookCardComponent } from '../../shared/components/book-card/book-card.component';
-@Component({selector:'app-catalogue',standalone:true,imports:[FormsModule,BookCardComponent],template:`<section class="catalogue container"><div class="intro"><span class="eyebrow">SUSL Library catalogue</span><h1>Find something worth <em>remembering.</em></h1><p>Search across our demonstration collection by title, author, ISBN, or keyword.</p></div><div class="filters"><label class="search-field">⌕<input [(ngModel)]="query" (ngModelChange)="apply()" placeholder="Search title, author, ISBN..." aria-label="Search catalogue"></label><label>Category<select [(ngModel)]="category" (ngModelChange)="apply()"><option value="">All categories</option>@for(c of categories;track c){<option [value]="c">{{c}}</option>}</select></label><label>Availability<select [(ngModel)]="availability" (ngModelChange)="apply()"><option value="">Any availability</option><option value="available">Available now</option><option value="loan">Currently on loan</option></select></label><label>Sort<select [(ngModel)]="sort" (ngModelChange)="apply()"><option value="title">Title A–Z</option><option value="year">Newest first</option></select></label><button class="clear" (click)="clear()">Clear filters</button></div><div class="result-bar"><strong>{{results.length}} books</strong><span>Sample catalogue records · availability shown for demonstration</span></div>@if(results.length){<div class="book-grid">@for(book of results;track book.id){<app-book-card [book]="book" />}</div>}@else{<div class="empty"><span>⌕</span><h2>No books found</h2><p>Try a different search term or clear your filters.</p><button class="btn btn-primary" (click)="clear()">Clear filters</button></div>}</section>`,styles:[`.catalogue{padding:65px 0 20px}.intro{max-width:650px}.intro h1{font:700 clamp(2.5rem,5vw,4.2rem)/1.03 'Playfair Display',serif;color:#173e32;margin:15px 0}.intro em{color:#52775d}.intro p{color:#6d7772;line-height:1.7}.filters{background:#fff;border:1px solid #e5e8e2;border-radius:14px;padding:14px;display:flex;gap:10px;align-items:end;margin:38px 0 22px;flex-wrap:wrap}.filters label{color:#6d7772;font-size:.68rem;display:flex;flex-direction:column;gap:7px}.filters select,.search-field{height:43px;border:1px solid #e0e6df;border-radius:8px;background:#fff;padding:0 12px;color:#173e32}.filters select{min-width:155px}.search-field{display:flex;flex:1;align-items:center;gap:9px;font-size:1.25rem}.search-field input{border:0;outline:0;min-width:140px;width:100%}.clear{border:0;background:transparent;color:#173e32;font-size:.75rem;font-weight:700;padding:12px;cursor:pointer}.result-bar{display:flex;justify-content:space-between;color:#738077;font-size:.75rem;margin:22px 0}.result-bar strong{font-size:1rem;color:#173e32}.book-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}.empty{text-align:center;background:#fff;border:1px dashed #cbd8c9;padding:65px 20px;margin-top:20px;border-radius:14px}.empty>span{font-size:2rem;color:#78987a}.empty h2{font:600 1.5rem 'Playfair Display',serif;color:#173e32}.empty p{color:#718078}@media(max-width:900px){.book-grid{grid-template-columns:repeat(3,1fr)}}@media(max-width:650px){.book-grid{grid-template-columns:repeat(2,1fr)}.filters label{width:calc(50% - 5px)}.filters .search-field{width:100%}.result-bar{flex-direction:column;gap:6px}}`]} ) export class CatalogueComponent {query='';category='';availability='';sort='title';results:any[]=[];categories:string[]=[];constructor(private data:CatalogueService,route:ActivatedRoute){this.results=data.books;this.categories=[...new Set(data.books.map(b=>b.category))];route.queryParams.subscribe(p=>{this.query=p['q']||'';this.category=p['category']||'';this.apply()})}apply(){const q=this.query.toLowerCase().trim();this.results=this.data.books.filter(b=>(!q||[b.title,b.author,b.isbn,b.category].some(v=>v.toLowerCase().includes(q)))&&(!this.category||b.category===this.category)&&(!this.availability||(this.availability==='available'?b.available>0:b.available===0))).sort((a,b)=>this.sort==='year'?b.year-a.year:a.title.localeCompare(b.title))}clear(){this.query='';this.category='';this.availability='';this.sort='title';this.apply()} }
+import { Component } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { CatalogueService } from '../../core/services/catalogue.service';
+import { Book } from '../../core/models/book.model';
+import { SUSL_FACULTIES } from '../../core/models/faculty.model';
+
+type CatalogueView = 'catalogue' | 'advanced' | 'authority' | 'popular';
+
+@Component({
+  selector: 'app-catalogue',
+  standalone: true,
+  imports: [FormsModule, RouterLink],
+  templateUrl: './catalogue.component.html',
+  styleUrl: './catalogue.component.scss'
+})
+export class CatalogueComponent {
+  query = '';
+  field = 'kw';
+  faculty = '';
+  category = '';
+  availability = '';
+  sort = 'title';
+  viewMode: CatalogueView = 'catalogue';
+  advancedTitle = '';
+  advancedAuthor = '';
+  advancedSubject = '';
+  advancedIsbn = '';
+  authorityTerm = '';
+  authorityType = 'author';
+  authorityOption = 'contains';
+  results: Book[] = [];
+  categories: string[] = [];
+  readonly faculties = SUSL_FACULTIES;
+
+  constructor(private readonly data: CatalogueService, route: ActivatedRoute, private readonly router: Router) {
+    this.results = data.books;
+    this.categories = [...new Set(data.books.map(book => book.category))];
+    route.queryParams.subscribe(params => {
+      this.query = params['q'] || '';
+      this.field = params['field'] || 'kw';
+      this.faculty = params['faculty'] || '';
+      this.category = params['category'] || '';
+      this.sort = params['sort'] === 'year' ? 'year' : params['sort'] === 'popular' ? 'popular' : 'title';
+      this.viewMode = params['advanced']
+        ? 'advanced'
+        : params['mode'] === 'authority'
+          ? 'authority'
+          : params['sort'] === 'popular'
+            ? 'popular'
+            : 'catalogue';
+      this.apply();
+    });
+  }
+
+  get heading(): string {
+    if (this.viewMode === 'advanced') return 'Advanced catalogue search';
+    if (this.viewMode === 'authority') return 'Authority search';
+    if (this.viewMode === 'popular') return 'Most popular books';
+    return 'Search the catalogue';
+  }
+
+  get description(): string {
+    if (this.viewMode === 'advanced') return 'Combine title, author, subject, ISBN, and faculty filters to narrow your search.';
+    if (this.viewMode === 'authority') return 'Find catalogue records by an author, subject, or title authority.';
+    if (this.viewMode === 'popular') return 'Browse the most requested titles in this sample catalogue.';
+    return 'Choose a faculty collection or search books by title, author, subject, or ISBN.';
+  }
+
+  apply(): void {
+    const query = this.query.toLowerCase().trim();
+    const authorityTerm = (this.authorityTerm || this.query).toLowerCase().trim();
+
+    this.results = this.data.books
+      .filter(book => {
+        const searchableFields: Record<string, string[]> = {
+          ti: [book.title],
+          au: [book.author],
+          su: [book.category, book.description],
+          nb: [book.isbn],
+          kw: [book.title, book.author, book.isbn, book.category, book.description]
+        };
+        const values = searchableFields[this.field] ?? searchableFields['kw'];
+        const generalMatch = !query || values.some(value => value.toLowerCase().includes(query));
+        const facultyMatch = !this.faculty || book.faculties?.includes(this.faculty);
+        const categoryMatch = !this.category || book.category === this.category;
+        const availabilityMatch = !this.availability ||
+          (this.availability === 'available' ? book.available > 0 : book.available === 0);
+        const advancedMatch =
+          (!this.advancedTitle || book.title.toLowerCase().includes(this.advancedTitle.toLowerCase().trim())) &&
+          (!this.advancedAuthor || book.author.toLowerCase().includes(this.advancedAuthor.toLowerCase().trim())) &&
+          (!this.advancedSubject ||
+            (book.category + ' ' + book.description).toLowerCase().includes(this.advancedSubject.toLowerCase().trim())) &&
+          (!this.advancedIsbn || book.isbn.includes(this.advancedIsbn.trim()));
+
+        const authorityValues = this.authorityType === 'author'
+          ? [book.author]
+          : this.authorityType === 'subject'
+            ? [book.category, book.description]
+            : [book.title];
+        const authorityMatch = this.viewMode !== 'authority' || !authorityTerm ||
+          authorityValues.some(value => this.authorityOption === 'starts'
+            ? value.toLowerCase().startsWith(authorityTerm)
+            : value.toLowerCase().includes(authorityTerm));
+
+        return generalMatch && facultyMatch && categoryMatch && availabilityMatch &&
+          (this.viewMode !== 'advanced' || advancedMatch) && authorityMatch;
+      })
+      .sort((a, b) => {
+        if (this.sort === 'year') return b.year - a.year;
+        if (this.sort === 'popular') return (b.popularity ?? 0) - (a.popularity ?? 0);
+        return a.title.localeCompare(b.title);
+      });
+  }
+
+  clear(): void {
+    this.query = '';
+    this.field = 'kw';
+    this.faculty = '';
+    this.category = '';
+    this.availability = '';
+    this.sort = 'title';
+    this.advancedTitle = '';
+    this.advancedAuthor = '';
+    this.advancedSubject = '';
+    this.advancedIsbn = '';
+    this.authorityTerm = '';
+    this.authorityType = 'author';
+    this.authorityOption = 'contains';
+    this.viewMode = 'catalogue';
+    this.router.navigate(['/catalogue']);
+  }
+}

@@ -1,2 +1,47 @@
-import { Component } from '@angular/core'; import { RouterLink,RouterLinkActive } from '@angular/router';
-@Component({selector:'app-navbar',standalone:true,imports:[RouterLink,RouterLinkActive],template:`<header class="nav"><div class="nav-inner container"><a routerLink="/" class="brand"><img class="brand-logo" src="/assets/susl-logo.jpg" alt="Sabaragamuwa University of Sri Lanka seal"><span><strong>SUSL Library</strong><small>Knowledge for everyone</small></span></a><button class="menu" (click)="open=!open" aria-label="Toggle navigation">☰</button><nav [class.open]="open"><a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact:true}">Home</a><a routerLink="/catalogue" routerLinkActive="active">Catalogue</a><a routerLink="/past-papers" routerLinkActive="active">Past Papers</a><a routerLink="/research" routerLinkActive="active">Research</a><a routerLink="/about">About</a><a routerLink="/login" class="login">Student Login ↗</a></nav></div></header>`,styles:[`.nav{height:78px;background:#fff;border-bottom:1px solid #e5e8e2;position:sticky;top:0;z-index:10}.nav-inner{height:100%;display:flex;align-items:center;justify-content:space-between}.brand{display:flex;gap:10px;align-items:center;color:#173e32}.brand-logo{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#fff}.brand-mark{width:35px;height:35px;background:#b9d98d;border-radius:11px;display:grid;place-items:center;font-size:20px}.brand strong{display:block;font-family:'Playfair Display',serif;font-size:1.05rem}.brand small{display:block;color:#7b857f;font-size:.65rem;margin-top:2px}nav{display:flex;align-items:center;gap:25px;font-size:.83rem;color:#56625c}nav a:hover,nav a.active{color:#173e32}nav a.active{font-weight:700}.login{background:#173e32;color:#fff!important;border-radius:8px;padding:11px 14px}.menu{display:none;background:transparent;border:0;font-size:1.4rem;color:#173e32}@media(max-width:800px){.menu{display:block}nav{display:none;position:absolute;top:78px;left:0;right:0;background:#fff;padding:15px 20px;box-shadow:0 12px 20px #173e3214;flex-direction:column;align-items:stretch;gap:0}nav.open{display:flex}nav a{padding:13px 0}.login{text-align:center;margin-top:6px}}`]}) export class NavbarComponent {open=false;}
+import { Component } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { SUSL_FACULTIES } from '../../../core/models/faculty.model';
+
+@Component({
+  selector: 'app-navbar',
+  standalone: true,
+  imports: [FormsModule, RouterLink],
+  templateUrl: './navbar.component.html',
+  styleUrl: './navbar.component.scss'
+})
+export class NavbarComponent {
+  query = '';
+  searchField = 'kw';
+  faculty = '';
+  readonly faculties = SUSL_FACULTIES;
+
+  constructor(private readonly router: Router, route: ActivatedRoute) {
+    route.queryParams.subscribe(params => {
+      this.query = params['q'] || '';
+      this.searchField = params['field'] || 'kw';
+      this.faculty = params['faculty'] || '';
+    });
+  }
+
+  get activeNav(): string {
+    const tree = this.router.parseUrl(this.router.url);
+    const query = tree.queryParams;
+    const segments = tree.root.children['primary']?.segments.map(segment => segment.path) ?? [];
+
+    if (query['mode'] === 'authority') return 'authority';
+    if (query['sort'] === 'popular') return 'popular';
+    if (query['advanced'] === 'true' || query['advanced'] === true) return 'advanced';
+    if (segments[0] === 'login') return 'sign-in';
+    if (segments[0] === 'account' && segments[1] === 'tags') return 'tags';
+    if (segments[0] === 'libraries') return 'libraries';
+    if (segments[0] === 'e-databases' || segments[0] === 'databases') return 'databases';
+    return '';
+  }
+
+  search(): void {
+    this.router.navigate(['/catalogue'], {
+      queryParams: { q: this.query, field: this.searchField, faculty: this.faculty || null }
+    });
+  }
+}
