@@ -1,0 +1,26 @@
+# About content migration and review
+
+The migration reads only the nine user-approved, public `https://www.sab.ac.lk/lib/` pages. It does not access staff login, Koha accounts, subscription resources or credentials. Public professional staff names, positions and institutional emails are included; private details are not collected.
+
+1. `npm run content:fetch` reads each allowlisted page and extracts its article content and image links, excluding the surrounding menu/footer. Evidence has a retrieval timestamp and SHA-256 checksum in `.local/sources/`. Failures are reported for review.
+2. `content/about-migration.json` records curated, concise summaries, factual staff/schedule data, source URLs, selected images and explicit findings. Human review deliberately excludes outdated totals and inconsistent dates. It is a bootstrap input, not the public runtime data source.
+3. `npm run content:import` validates typed content, imports selected official images through the same decoding/storage pipeline as admin uploads, records source provenance, creates drafts and writes `.local/import-report.json`. Exact same-origin official image URLs are allowlisted; redirects are rejected. Image failures are reported and the corresponding field is left empty. Existing pages, source-review decisions and imported media are preserved on repeat runs.
+4. A publisher reviews **Source review**, adjusts the page draft and publishes. The `--publish` option supports the user-authorized local staging migration. Each imported page carries source links; public copy labels summaries and uncertain dates instead of claiming institutional approval.
+
+## Findings from the official pages
+
+| Official source | Migrated material | Administrator review needed |
+| --- | --- | --- |
+| [Vision and mission](https://www.sab.ac.lk/lib/vision-and-mission) | Concise paraphrases of the vision/mission and collection/information-literacy objectives | Current official wording and faculty coverage; the network page includes Technology while this page does not. |
+| [Librarian’s message](https://www.sab.ac.lk/lib/librarians-message) | Provenance and explanation of the historical signatory | Signed by Mrs. T. N. Neighsoorei, while the academic directory identifies an acting librarian. No effective date. It is not represented as the current leader’s message. |
+| [History](https://www.sab.ac.lk/lib/history) | A brief origins summary, seven dated library milestones and two archival photographs | Inconsistent institutional chronology; undated collection count omitted. Photograph event/date captions are unknown. |
+| [Library network](https://www.sab.ac.lk/lib/library-network) | Main Library plus Agricultural Sciences, Management Studies and Medicine branches; faculty coverage | Detailed branch addresses, accessibility and several direct contacts are absent. HTML inspection recovered text omitted by the browser’s readable-text extraction. |
+| [Opening hours](https://www.sab.ac.lk/lib/opening-hours) | Seven library/counter schedules and examination/holiday caveats | No effective date or dated holiday calendar. No holiday dates were invented. |
+| [Location](https://www.sab.ac.lk/lib/location) | Main-campus address, approximate approach directions, library phone and building plan | Plan is undated; current layout and accessible routes require confirmation. Directions and facilities were recovered from HTML and visual inspection of the plan. |
+| [Academic staff](https://www.sab.ac.lk/lib/accprofile) | Five professional profiles, institutional emails and official portraits; summarized acting-librarian welcome | Nawarathne appears twice with acting/deputy roles; spelling and appointment currency need confirmation. On-study-leave status is undated. |
+| [Administrative staff](https://www.sab.ac.lk/lib/adp) | Ms. H. P. K. N. D. Siriweera, Senior Assistant Registrar (Library Services), institutional email and portrait | Confirm current appointment. Information was readable in the HTML although omitted by the browser’s readable-text extraction. |
+| [Paraprofessional staff](https://www.sab.ac.lk/lib/parapprofiles) | Category and an honest pending-confirmation state | Headings exist, but no named profiles or usable staff images are supplied; image URLs point to the library homepage. Marked MISSING. |
+
+Nine images were selected from these official pages: two historical photos, five academic portraits, one administrative portrait and the building plan. Source URLs and import checksums are retained locally and source URLs/rights records are available in the media library. Public availability alone does not establish an open reuse licence. Local staging migration was requested by the project owner; university clearance for production reuse is **unverified** and recorded in every imported image’s rights field. No claim of approval by SUSL is made. The existing official logo/banner retain their milestone-1 provenance and pending production clearance.
+
+There are no supplied dated holiday exceptions, branch accessibility statements or verified coordinates. The CMS supports these fields when the university supplies them. No details were guessed. Public Koha/repository search destinations are preserved from milestone 1; live patron login and transactions were not exercised.

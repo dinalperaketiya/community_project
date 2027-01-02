@@ -1,0 +1,154 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  PUBLISHER
+  EDITOR
+}
+
+enum SectionKind {
+  text
+  vision
+  message
+  timeline
+  staff
+  branches
+  hours
+  location
+  gallery
+  documents
+}
+
+model Administrator {
+  id           String         @id @default(uuid())
+  email        String         @unique
+  name         String
+  passwordHash String
+  role         Role           @default(EDITOR)
+  active       Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+  sessions     Session[]
+  revisions    PageRevision[]
+  audits       AuditLog[]
+}
+
+model Session {
+  tokenHash       String        @id
+  administratorId String
+  administrator   Administrator @relation(fields: [administratorId], references: [id], onDelete: Cascade)
+  expiresAt       DateTime
+  createdAt       DateTime      @default(now())
+
+  @@index([expiresAt])
+}
+
+model RateLimit {
+  key       String   @id
+  count     Int      @default(1)
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+model AboutPage {
+  id                  String         @id @default(uuid())
+  slug                String         @unique
+  version             Int            @default(1)
+  draftRevisionId     String?        @unique
+  publishedRevisionId String?        @unique
+  draftRevision       PageRevision?  @relation("Draft", fields: [draftRevisionId], references: [id], onDelete: SetNull)
+  publishedRevision   PageRevision?  @relation("Published", fields: [publishedRevisionId], references: [id], onDelete: SetNull)
+  revisions           PageRevision[] @relation("History")
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+}
+
+model PageRevision {
+  id             String           @id @default(uuid())
+  pageId         String
+  page           AboutPage        @relation("History", fields: [pageId], references: [id], onDelete: Cascade)
+  draftOf        AboutPage?       @relation("Draft")
+  publishedOf    AboutPage?       @relation("Published")
+  title          String
+  intro          String
+  navLabel       String
+  navOrder       Int              @default(0)
+  seoTitle       String
+  seoDescription String
+  sourceUrls     String[]
+  reviewNotes    String
+  authorId       String?
+  author         Administrator?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  createdAt      DateTime         @default(now())
+  sections       ContentSection[]
+  mediaUsages    MediaUsage[]
+
+  @@index([pageId, createdAt])
+}
+
+// Each kind has a validated, typed payload in lib/cms/schema.ts. Staff categories,
+// profiles, timeline entries, branches, hours/holiday exceptions and building
+// details are revision-owned so drafts and historic versions remain isolated.
+model ContentSection {
+  id         String       @id @default(uuid())
+  revisionId String
+  revision   PageRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  position   Int
+  kind       SectionKind
+  title      String
+  data       Json
+
+  @@unique([revisionId, position])
+}
+
+model Media {
+  id           String       @id @default(uuid())
+  filename     String       @unique
+  originalName String
+  mimeType     String
+  size         Int
+  alt          String
+  sourceUrl    String
+  rights       String
+  createdAt    DateTime     @default(now())
+  usages       MediaUsage[]
+}
+
+model MediaUsage {
+  mediaId    String
+  revisionId String
+  media      Media        @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+  revision   PageRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+
+  @@id([mediaId, revisionId])
+}
+
+model SourceRecord {
+  id         String    @id @default(uuid())
+  url        String    @unique
+  fetchedAt  DateTime
+  checksum   String
+  findings   String
+  status     String    @default("REVIEW")
+  reviewedAt DateTime?
+  reviewedBy String?
+}
+
+model AuditLog {
+  id        String         @id @default(uuid())
+  actorId   String?
+  actor     Administrator? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action    String
+  entityId  String
+  detail    String
+  createdAt DateTime       @default(now())
+
+  @@index([createdAt])
+}

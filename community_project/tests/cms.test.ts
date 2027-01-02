@@ -1,0 +1,30 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {hashPassword,verifyPassword} from "../lib/password";
+import {documentSchema,mediaIds,reservedSlugs} from "../lib/cms/schema";
+import {checkOrigin,HttpError} from "../lib/auth";
+import seed from "../content/about-migration.json";
+test('password hashes are salted and only verify the correct password',async()=>{
+ const password='a sufficiently long test password';const a=await hashPassword(password);const b=await hashPassword(password);
+ assert.notEqual(a,b);assert.ok(!a.includes(password));assert.ok(await verifyPassword(password,a));assert.equal(await verifyPassword('incorrect',a),false);
+ await assert.rejects(()=>hashPassword('short'));
+});
+test('all migration documents validate and retain official source provenance',()=>{
+ for(const p of seed.pages){const doc=documentSchema.parse(p.document);assert.ok(doc.sourceUrls.every(u=>u.startsWith('https://www.sab.ac.lk/lib/')));assert.ok(!reservedSlugs.has(p.slug));}
+});
+test('content rejects unsafe links, invalid dates, excess text and invalid email',()=>{
+ const doc=structuredClone(seed.pages[0].document);
+ assert.equal(documentSchema.safeParse({...doc,sourceUrls:['javascript:alert(1)']}).success,false);
+ assert.equal(documentSchema.safeParse({...doc,sourceUrls:['http://example.com']}).success,false);
+ assert.equal(documentSchema.safeParse({...doc,title:'x'.repeat(241)}).success,false);
+ assert.equal(documentSchema.safeParse({...doc,sections:[{kind:'staff',title:'Staff',category:'Academic',profiles:[{name:'Staff',role:'Test',body:'',email:'not-email',imageId:'',profileUrl:''}]}]}).success,false);
+ assert.equal(documentSchema.safeParse({...doc,sections:[{kind:'hours',title:'Hours',rows:[],exceptions:[{date:'2027-02-30',title:'Invalid',hours:'Closed'}]}]}).success,false);
+});
+test('all nested media references are tracked once',()=>{
+ const doc=documentSchema.parse({...seed.pages[0].document,sections:[{kind:'gallery',title:'Gallery',items:[{imageId:'image-one',caption:''},{imageId:'image-one',caption:''}]},{kind:'documents',title:'Files',items:[{mediaId:'file-two',label:'PDF'}]}]});
+ assert.deepEqual(mediaIds(doc),['image-one','file-two']);
+});
+test('mutation origins require the configured origin, including login requests',()=>{
+ process.env.APP_ORIGIN='http://localhost:3002';checkOrigin(new Request('http://localhost:3002/api/admin/pages',{headers:{origin:'http://localhost:3002'}}));
+ for(const origin of [undefined,'https://evil.example','null'])assert.throws(()=>checkOrigin(new Request('http://localhost:3002/api/admin/pages',{headers:origin?{origin}:{}})),HttpError);
+});

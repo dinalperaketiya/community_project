@@ -1,0 +1,2 @@
+import {defineConfig} from "@playwright/test";
+export default defineConfig({testDir:"./tests/e2e",workers:1,fullyParallel:false,timeout:120000,expect:{timeout:15000},use:{baseURL:process.env.TEST_BASE_URL||"http://localhost:3002",browserName:"chromium",trace:"retain-on-failure",screenshot:"only-on-failure",launchOptions:{executablePath:process.env.CHROME_PATH||"/opt/google/chrome/chrome",args:["--no-sandbox"]}},reporter:[["list"],["html",{open:"never"}]],outputDir:"test-results"});
