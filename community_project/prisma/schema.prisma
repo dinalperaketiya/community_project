@@ -420,20 +420,30 @@ enum EnquiryStatus {
   RESOLVED
 }
 
+enum EnquiryAcknowledgementStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
 model Enquiry {
-  id        String        @id @default(uuid())
-  kind      String
-  name      String
-  email     String
-  faculty   String
-  category  String
-  subject   String
-  message   String
-  status    EnquiryStatus @default(NEW)
-  version   Int           @default(1)
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
-  notes     EnquiryNote[]
+  id                         String                        @id @default(uuid())
+  kind                       String
+  name                       String
+  email                      String
+  faculty                    String
+  category                   String
+  subject                    String
+  message                    String
+  status                     EnquiryStatus                 @default(NEW)
+  version                    Int                           @default(1)
+  createdAt                  DateTime                      @default(now())
+  updatedAt                  DateTime                      @updatedAt
+  notes                      EnquiryNote[]
+  acknowledgementStatus      EnquiryAcknowledgementStatus?
+  acknowledgementAttemptedAt DateTime?
+  acknowledgementSentAt      DateTime?
+  acknowledgementError       String?
 
   @@index([status, createdAt])
 }

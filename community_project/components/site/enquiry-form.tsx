@@ -27,7 +27,7 @@ export default function EnquiryForm({kind}:{kind:"CONTACT"|"FEEDBACK"}) {
  }
  return <form className="site-enquiry" onSubmit={submit} aria-label={kind==="CONTACT"?"Contact enquiry":"Library feedback"}>
   <h2>{kind==="CONTACT"?"Send an enquiry":"Share your feedback"}</h2>
-  <p id="enquiry-privacy">Authorized library staff use this information to respond and follow up. Keep passwords, account numbers and sensitive information out of your message.</p>
+  <p id="enquiry-privacy">The library uses your email address to confirm receipt and follow up. Keep passwords, account numbers and sensitive information out of your message.</p>
   <div className="form-grid">
    <label>Name<input name="name" autoComplete="name" required minLength={2} maxLength={240}/></label>
    <label>Email<input name="email" type="email" autoComplete="email" required maxLength={254}/></label>

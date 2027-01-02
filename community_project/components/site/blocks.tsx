@@ -1,6 +1,6 @@
 import {Fragment} from "react";
 import {ArrowRight, Download} from "lucide-react";
-import {isSafeLink, type Block} from "../../lib/site/schema";
+import {displayedImageId,imageBlurFilter,isSafeLink,type Block,type ImageAppearance} from "../../lib/site/schema";
 
 export function RichText({body}:{body:string}) {
  // Parse a small formatting vocabulary and render React text nodes. Raw HTML
@@ -16,8 +16,10 @@ export function RichText({body}:{body:string}) {
  </p>)}</>;
 }
 
-export function SiteImage({id,caption="",className,alts={}}:{id:string;caption?:string;className?:string;alts?:Record<string,string>}) {
- return id ? <img className={className} src={"/media/"+encodeURIComponent(id)} alt={alts[id] || caption} loading="lazy"/> : null;
+export function SiteImage({id,caption="",className,alts={},imageVisible,imageBlur,decorative=false}:{
+ id:string;caption?:string;className?:string;alts?:Record<string,string>;decorative?:boolean;
+}&ImageAppearance) {
+ return id && imageVisible!==false ? <img className={className} src={"/media/"+encodeURIComponent(id)} alt={decorative?"":alts[id]||caption} style={{filter:imageBlurFilter(imageBlur)}} loading="lazy"/> : null;
 }
 
 export function Documents({items}:{items:{label:string;mediaId:string;href:string}[]}) {
@@ -25,15 +27,16 @@ export function Documents({items}:{items:{label:string;mediaId:string;href:strin
  return available.length ? <div className="link-list">{available.map((item,i)=><a key={i} href={item.mediaId?"/media/"+encodeURIComponent(item.mediaId):item.href}><Download size={17}/>{item.label}</a>)}</div> : null;
 }
 
-export function Gallery({images,alts}:{images:{imageId:string;caption:string}[];alts?:Record<string,string>}) {
- return <div className="about-gallery">{images.filter(image=>image.imageId).map((image,i)=><figure key={i}><SiteImage id={image.imageId} caption={image.caption} alts={alts}/>{image.caption&&<figcaption>{image.caption}</figcaption>}</figure>)}</div>;
+export function Gallery({images,alts}:{images:({imageId:string;caption:string}&ImageAppearance)[];alts?:Record<string,string>}) {
+ const visible = images.filter(displayedImageId);
+ return visible.length?<div className="about-gallery">{visible.map((image,i)=><figure key={i}><SiteImage id={image.imageId} caption={image.caption} alts={alts} imageBlur={image.imageBlur}/>{image.caption&&<figcaption>{image.caption}</figcaption>}</figure>)}</div>:null;
 }
 
 function BlockBody({block,alts}:{block:Block;alts?:Record<string,string>}) {
  switch (block.kind) {
   case "heading": return null;
   case "richText": return <RichText body={block.body}/>;
-  case "image": return <figure><SiteImage id={block.imageId} alts={alts} caption={block.caption} className="about-feature-image"/>{block.caption&&<figcaption>{block.caption}</figcaption>}</figure>;
+  case "image": return displayedImageId(block)?<figure><SiteImage id={block.imageId} alts={alts} caption={block.caption} imageBlur={block.imageBlur} className="about-feature-image"/>{block.caption&&<figcaption>{block.caption}</figcaption>}</figure>:null;
   case "gallery": return <Gallery images={block.images} alts={alts}/>;
   case "table": return <div className="table-wrap" tabIndex={0} role="region" aria-label={block.title}><table><thead><tr>{block.columns.map((cell,i)=><th key={i} scope="col">{cell}</th>)}</tr></thead><tbody>{block.rows.map((row,i)=><tr key={i}>{row.map((cell,j)=>j===0?<th scope="row" key={j}>{cell}</th>:<td key={j}>{cell}</td>)}</tr>)}</tbody></table></div>;
   case "list": {
@@ -50,7 +53,7 @@ function BlockBody({block,alts}:{block:Block;alts?:Record<string,string>}) {
 }
 
 export function Blocks({blocks,alts}:{blocks:Block[];alts?:Record<string,string>}) {
- return <>{blocks.filter(block=>block.visible).map((block,i)=><section className="site-block" key={i}>
+ return <>{blocks.filter(block=>block.visible&&(block.kind!=="image"||displayedImageId(block))&&(block.kind!=="gallery"||block.images.some(displayedImageId))).map((block,i)=><section className="site-block" key={i}>
   {block.kind!=="link"&&block.kind!=="button"&&<h2>{block.title}</h2>}
   <BlockBody block={block} alts={alts}/>
  </section>)}</>;

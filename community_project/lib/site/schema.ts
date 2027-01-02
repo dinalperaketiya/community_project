@@ -24,7 +24,16 @@ const optionalLink = z.union([z.literal(""), link]);
 const optionalExternal = z.union([z.literal(""), external]);
 const document = z.object({label: title, mediaId: id, href: optionalExternal})
  .refine(value => !!(value.mediaId || value.href), "Select a document or enter its official HTTPS link.");
-const image = z.object({imageId: id, caption: short});
+const imageSelection = {imageId:id,originalImageId:id.optional(),uploadedImageId:id.optional()};
+const visualImage = {...imageSelection,imageVisible:z.boolean().optional(),imageBlur:z.number().int().min(0).max(100).optional()};
+const image = z.object({...visualImage,caption:short});
+export type ImageAppearance = {imageVisible?:boolean;imageBlur?:number};
+export function displayedImageId(image:{imageId:string}&ImageAppearance) {
+ return image.imageVisible===false?"":image.imageId;
+}
+export function imageBlurFilter(percent=0) {
+ return percent>0?`blur(${percent/5}px)`:undefined;
+}
 const action = z.object({label: title, href: link});
 const accordion = z.object({question: title, answer: body});
 const blockBase = {title, visible: z.boolean().default(true)};
@@ -54,7 +63,7 @@ const core = {
  reviewNotes: body,
 };
 const seo = {seoTitle: short, seoDescription: z.string().trim().max(320)};
-const mediaFields = {imageId: id, attachments: z.array(document).max(30)};
+const mediaFields = {...visualImage, attachments: z.array(document).max(30)};
 const order = z.number().int().min(0).max(999);
 const pageSchema = z.object({...core, ...seo, group: z.enum(groups), navLabel: title, order, visible: z.boolean(), blocks});
 const formSchema = z.object({...core, ...document.shape, category: title, order})
@@ -70,7 +79,7 @@ const articleSchema = z.object({...core, ...seo, ...mediaFields, section: z.enum
 const faqSchema = z.object({...core, category: title, answer: body.min(1), order, visible: z.boolean()});
 
 const navGroup = z.object({label: title, source: z.enum(["manual","About","Find Resources",...groups]), items: z.array(action).max(40)});
-const homeCard = z.object({title, body: short, href: link, icon: short, imageId: id});
+const homeCard = z.object({title,body:short,href:link,icon:short,...visualImage});
 export const homeSections = ["Hero", "Opening hours", "Quick access", "Services", "Highlights", "Announcements", "Visit", "Content"] as const;
 function unique<T>(items: T[]) {return new Set(items).size === items.length;}
 
@@ -79,7 +88,7 @@ const settingsSchema = z.object({
  metadataTitle: title,
  metadataDescription: z.string().max(320),
  university: title,
- logo: image,
+ logo: z.object({...imageSelection,caption:short}),
  universityUrl: external,
  officialUrl: external,
  staffUrl: optionalExternal,
@@ -88,7 +97,7 @@ const settingsSchema = z.object({
  socials: z.array(action).max(15),
  navigation: z.array(navGroup).max(12).refine(items => unique(items.map(item => item.label)), "Navigation group labels must be unique."),
  homeOrder: z.array(z.enum(homeSections)).max(homeSections.length).refine(unique, "Select each section only once."),
- banners: z.array(z.object({eyebrow: short, title, emphasis: short, body, imageId: id, linkLabel: short, href: optionalLink})).max(12),
+ banners: z.array(z.object({eyebrow:short,title,emphasis:short,body,...visualImage,linkLabel:short,href:optionalLink})).max(12),
  hoursTitle: title,
  hoursCaption: short,
  quickHeading: title,
@@ -138,9 +147,14 @@ export function mediaReferences(value: unknown, publicOnly = false) {
  const refs = new Map<string, "image" | "document" | "conflict">();
  function walk(item: unknown) {
   if (!item || typeof item !== "object" || publicOnly && "visible" in item && item.visible === false) return;
+  const homeOrder = publicOnly && "homeOrder" in item && Array.isArray(item.homeOrder) ? item.homeOrder : null;
   for (const [key, child] of Object.entries(item)) {
-   if (typeof child === "string" && child && (key === "mediaId" || key === "imageId")) {
-    const type = key === "imageId" ? "image" : "document";
+   const homeSection = homepageMediaSections[key];
+   if (homeOrder && homeSection && !homeOrder.includes(homeSection)) continue;
+   const image = key === "imageId" || !publicOnly && (key === "originalImageId" || key === "uploadedImageId");
+   if (publicOnly && key === "imageId" && "imageVisible" in item && item.imageVisible===false) continue;
+   if (typeof child === "string" && child && (key === "mediaId" || image)) {
+    const type = image ? "image" : "document";
     const previous = refs.get(child);
     refs.set(child, previous && previous !== type ? "conflict" : type);
    } else if (typeof child === "object") walk(child);
@@ -149,3 +163,8 @@ export function mediaReferences(value: unknown, publicOnly = false) {
  walk(value);
  return refs;
 }
+
+const homepageMediaSections:Partial<Record<string,(typeof homeSections)[number]>> = {
+ banners:"Hero",quickLinks:"Quick access",serviceLinks:"Services",highlights:"Highlights",
+ announcements:"Announcements",homeBlocks:"Content",
+};

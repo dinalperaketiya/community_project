@@ -3,6 +3,7 @@ import {revalidatePath} from "next/cache";
 import {db} from "../../../../../lib/db";
 import {authorize, checkOrigin, errorResponse, HttpError, jsonBody, rateLimit} from "../../../../../lib/auth";
 import {applySiteAction, updateSiteEntry} from "../../../../../lib/site/repository";
+import {acknowledgementDetails, getEnquiryAcknowledgement, sendEnquiryAcknowledgement} from "../../../../../lib/site/enquiry-acknowledgement";
 import {enquiryStatuses, siteKind, slugSchema} from "../../../../../lib/site/schema";
 
 export const dynamic = "force-dynamic";
@@ -13,13 +14,14 @@ const select = {id:true,key:true,kind:true,version:true,draftRevisionId:true,pub
 
 export async function GET(request:Request, context:Context) {
  try {
-  const [resource,id] = (await context.params).path;
+  const [resource,id,action] = (await context.params).path;
   if (resource === "inbox") {
    await authorize("manage");
    if (id) {
+    if (action==="acknowledgement") return reply(await getEnquiryAcknowledgement(id));
     const entry = await db.enquiry.findUnique({where:{id},include:{notes:{orderBy:{createdAt:"asc"}}}});
     if (!entry) throw new HttpError(404,"Enquiry not found.");
-    return reply(entry);
+    return reply(acknowledgementDetails(entry));
    }
    const params = new URL(request.url).searchParams;
    const page = z.coerce.number().int().min(0).max(10000).parse(params.get("page") ?? 0);
@@ -50,6 +52,10 @@ async function mutate(request:Request,context:Context) {
   if (resource === "inbox") {
    const user = await authorize("manage");
    await rateLimit("inbox:"+user.id,200);
+   if (id && request.method==="POST" && action==="acknowledgement") {
+    await sendEnquiryAcknowledgement(id);
+    return reply(await getEnquiryAcknowledgement(id));
+   }
    if (!id || request.method !== "PUT" || action) throw new HttpError(404,"Action not found.");
    const input = z.object({version,status:z.enum(enquiryStatuses),note:z.string().trim().max(4000)}).parse(await jsonBody(request,10000));
    await db.$transaction(async tx => {

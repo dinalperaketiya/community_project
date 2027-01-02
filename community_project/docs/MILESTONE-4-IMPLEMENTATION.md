@@ -51,7 +51,7 @@ npm test
 npm run build
 ```
 
-The default import creates drafts. The local verification database used `npm run site:import -- --publish` for reviewed migration records. The flag publishes newly inserted records only. Re-running the importer preserves existing revisions and source-review decisions. Run the browser suite with a `TEST_BASE_URL` that matches the server’s `APP_ORIGIN`.
+The default import creates drafts. The local verification database used `npm run site:import -- --publish` for reviewed migration records. The flag publishes newly inserted records only. Re-running the importer preserves existing revisions and source-review decisions. Set `TEST_BASE_URL` to the actual address of the test server.
 
 ### Verified results
 

@@ -1,14 +1,12 @@
-import {z} from "zod";
 import {HttpError} from "../auth";
+import {escapeHtml, resendConfiguration, ResendError, sendEmail} from "../email/resend";
+
 export type InvitationEmail={id:string;email:string;name:string;role:string;signupUrl:string;expiresAt:Date;generation:string};
-const escapeHtml=(text:string)=>text.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
 export function emailConfiguration(){
- const key=process.env.RESEND_API_KEY?.trim();const from=process.env.RESEND_FROM_EMAIL?.trim();
- const sender=from?.match(/<([^<>]+)>$/)?.[1]||from;
  const origin=process.env.APP_ORIGIN;
  let validOrigin=false;
  try{const url=new URL(origin||"");validOrigin=url.protocol==="https:"||url.protocol==="http:"&&["localhost","127.0.0.1","[::1]"].includes(url.hostname)}catch{}
- return {configured:!!key&&!!from&&!/[\r\n]/.test(from)&&z.email().safeParse(sender).success&&validOrigin,provider:"Resend" as const};
+ return {configured:!!resendConfiguration()&&validOrigin,provider:"Resend" as const};
 }
 export function invitationMessage(input:InvitationEmail){
  const role=input.role.toLowerCase();const greeting=input.name?`Hello ${input.name},`:'Hello,';
@@ -18,17 +16,13 @@ export function invitationMessage(input:InvitationEmail){
  return {from:process.env.RESEND_FROM_EMAIL!.trim(),to:[input.email],subject:"Your invitation to SUSL Library",text,html};
 }
 export async function sendInvitationEmail(input:InvitationEmail,fetcher:typeof fetch=fetch){
- if(!emailConfiguration().configured)throw new HttpError(503,"Configure RESEND_API_KEY, RESEND_FROM_EMAIL and a valid APP_ORIGIN before sending invitations.");
- let response:Response;
- try{response=await fetcher("https://api.resend.com/emails",{
-  method:"POST",headers:{Authorization:`Bearer ${process.env.RESEND_API_KEY!.trim()}`,"Content-Type":"application/json","Idempotency-Key":`library-invitation/${input.id}/${input.generation}`},
-  body:JSON.stringify(invitationMessage(input)),signal:AbortSignal.timeout(15000),redirect:"error",
- })}catch{throw new HttpError(502,"The email service could not be reached. Check its configuration and resend the invitation.")}
- if(!response.ok){
-  // Provider responses can contain sender/account details. Keep them out of logs and public errors.
-  const reason=response.status===401||response.status===403?"The email service rejected the sender or API credentials.":response.status===429?"The email service is rate limited.":"The email service could not send this invitation.";
-  throw new HttpError(502,reason+" Check the Resend dashboard and resend the invitation.");
+ const configuration=resendConfiguration();
+ if(!configuration||!emailConfiguration().configured)throw new HttpError(503,"Configure RESEND_API_KEY, RESEND_FROM_EMAIL and a valid APP_ORIGIN before sending invitations.");
+ try {
+  return await sendEmail(configuration,invitationMessage(input),`library-invitation/${input.id}/${input.generation}`,fetcher);
+ } catch (error) {
+  if (!(error instanceof ResendError)) throw error;
+  const message=error.reason==="failed"?"The email service could not send this invitation.":error.message;
+  throw new HttpError(502,message+" Check the Resend dashboard and resend the invitation.");
  }
- let result:unknown;try{result=await response.json()}catch{throw new HttpError(502,"The email service returned an unreadable response. Resend the invitation.")}
- return z.object({id:z.string().min(1).max(240)}).parse(result).id;
 }

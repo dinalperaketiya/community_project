@@ -24,9 +24,36 @@ test('all nested media references are tracked once',()=>{
  const doc=documentSchema.parse({...seed.pages[0].document,sections:[{kind:'gallery',title:'Gallery',items:[{imageId:'image-one',caption:''},{imageId:'image-one',caption:''}]},{kind:'documents',title:'Files',items:[{mediaId:'file-two',label:'PDF'}]}]});
  assert.deepEqual(mediaIds(doc),['image-one','file-two']);
 });
-test('mutation origins require the configured origin, including login requests',()=>{
- process.env.APP_ORIGIN='http://localhost:3002';checkOrigin(new Request('http://localhost:3002/api/admin/pages',{headers:{origin:'http://localhost:3002'}}));
- for(const origin of [undefined,'https://evil.example','null'])assert.throws(()=>checkOrigin(new Request('http://localhost:3002/api/admin/pages',{headers:origin?{origin}:{}})),HttpError);
+test('site mutations accept the current loopback address and approved website origins',t=>{
+ const previousOrigin=process.env.APP_ORIGIN;
+ const previousAliases=process.env.APP_ALLOWED_ORIGINS;
+ t.after(()=>{
+  if(previousOrigin===undefined)delete process.env.APP_ORIGIN;else process.env.APP_ORIGIN=previousOrigin;
+  if(previousAliases===undefined)delete process.env.APP_ALLOWED_ORIGINS;else process.env.APP_ALLOWED_ORIGINS=previousAliases;
+ });
+ const local='http://localhost:3002/api/enquiries';
+ process.env.APP_ORIGIN='http://localhost:3003';
+ delete process.env.APP_ALLOWED_ORIGINS;
+ assert.equal(checkOrigin(new Request(local,{headers:{origin:'http://localhost:3002','sec-fetch-site':'same-origin'}})).origin,'http://localhost:3002');
+ assert.equal(checkOrigin(new Request(local,{headers:{origin:'http://127.0.0.1:3002',host:'127.0.0.1:3002'}})).hostname,'127.0.0.1');
+ assert.equal(checkOrigin(new Request(local,{headers:{origin:'http://[::1]:3002',host:'[::1]:3002'}})).hostname,'[::1]');
+ for(const origin of [undefined,'null','http://localhost:3003','http://127.0.0.1:3002','https://unapproved.example']){
+  assert.throws(()=>checkOrigin(new Request(local,{headers:origin?{origin}:{}})),{status:403});
+ }
+ assert.throws(()=>checkOrigin(new Request(local,{headers:{origin:'http://localhost:3002','sec-fetch-site':'same-site'}})),{status:403});
+
+ process.env.APP_ORIGIN='https://library.example';
+ process.env.APP_ALLOWED_ORIGINS='https://preview.example, http://insecure.example';
+ const upstream='http://library-backend:3002/api/auth/login';
+ for(const origin of ['https://library.example','https://preview.example']){
+  assert.equal(checkOrigin(new Request(upstream,{headers:{origin}})).protocol,'https:');
+ }
+ assert.throws(()=>checkOrigin(new Request('https://library.example/api/enquiries',{headers:{origin:'https://preview.example'}})),{status:403});
+ for(const origin of ['http://localhost:3002','http://insecure.example','https://other.example']){
+  assert.throws(()=>checkOrigin(new Request(local,{headers:{origin,'x-forwarded-host':'library.example','x-forwarded-proto':'https'}})),{status:403});
+ }
+ delete process.env.APP_ORIGIN;
+ assert.throws(()=>checkOrigin(new Request(local)),HttpError);
 });
 test('image alternatives persist while public media selection includes only the active image',()=>{
  const doc=documentSchema.parse({...seed.pages[0].document,sections:[{kind:'text',title:'Image choices',body:'',imageId:'new-image',originalImageId:'old-image',uploadedImageId:'new-image'}]});

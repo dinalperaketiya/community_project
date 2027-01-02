@@ -24,6 +24,18 @@ test("hidden blocks do not make their media publicly accessible",()=>{
  assert.equal(blockSchema.safeParse({kind:"table",title:"Incomplete",columns:["A","B"],rows:[["A"]]}).success,false);
 });
 
+test("settings retain replacement choices while only visible homepage images are public",()=>{
+ const card={...defaultSettings.highlights[0],imageId:"replacement",originalImageId:"original",uploadedImageId:"replacement",imageBlur:40};
+ const value={...defaultSettings,highlights:[card]};
+ const draft=schemas.SETTINGS.parse(value);
+ assert.equal(draft.highlights[0].imageBlur,40);
+ assert.deepEqual([...mediaReferences(draft).keys()],["replacement","original"]);
+ assert.deepEqual([...mediaReferences(draft,true).keys()],["replacement"]);
+ assert.equal(mediaReferences({...draft,highlights:[{...card,imageVisible:false}]},true).size,0);
+ assert.equal(mediaReferences({...draft,homeOrder:["Hero"]},true).size,0);
+ assert.equal(schemas.SETTINGS.safeParse({...draft,highlights:[{...card,imageBlur:101}]}).success,false);
+});
+
 test("workshop dates and registration use Sri Lanka calendar days",()=>{
  const event = {...templates.EVENT,title:"Workshop",category:"Education",date:"2027-01-02",endDate:"2027-01-03",registrationUrl:"https://www.sab.ac.lk",registrationDeadline:"2027-01-01"};
  assert.equal(schemas.EVENT.safeParse(event).success,true);

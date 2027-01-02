@@ -19,7 +19,7 @@ export async function GET(_:Request,context:Context){try{
  const user=await authorize();const [resource,id]= (await context.params).path;
  if(resource==="me")return reply(user);
  if(resource==="overview"){
-  const [aboutPages,mediaCount,sourcesToReview,faculties,units,semesters,subjectsTotal,subjectsPublished,subjectsDraft,importsPending,papersTotal,papersPublished,resourceRows]=await Promise.all([
+  const [aboutPages,mediaCount,sourcesToReview,faculties,units,semesters,subjectsTotal,subjectsPublished,subjectsDraft,importsPending,papersTotal,papersPublished,resourceRows,siteRows,enquiryTotal,enquiryNew]=await Promise.all([
    db.aboutPage.findMany({include:{draftRevision:{select:{title:true,navOrder:true}}},orderBy:{updatedAt:"desc"}}),
    db.media.count(),
    db.sourceRecord.count({where:{status:"REVIEW"}}),
@@ -32,7 +32,10 @@ export async function GET(_:Request,context:Context){try{
    db.subjectImport.count({where:{status:"REVIEW"}}),
    db.pastPaper.count({where:{archived:false}}),
    db.pastPaper.count({where:{archived:false,publishedRevisionId:{not:null}}}),
-   db.resourceEntry.findMany({where:{archived:false},select:{kind:true,publishedRevisionId:true}})
+   db.resourceEntry.findMany({where:{archived:false},select:{kind:true,publishedRevisionId:true}}),
+   db.siteEntry.findMany({select:{kind:true,publishedRevisionId:true,draftRevision:{select:{data:true}}}}),
+   user.role==="ADMIN"?db.enquiry.count():Promise.resolve(0),
+   user.role==="ADMIN"?db.enquiry.count({where:{status:"NEW"}}):Promise.resolve(0)
   ]);
   const resources:Record<string,{total:number;published:number}>={DATABASE:{total:0,published:0},JOURNAL:{total:0,published:0},EBOOK:{total:0,published:0},COLLECTION:{total:0,published:0},GOVERNMENT:{total:0,published:0},SETTING:{total:0,published:0}};
   for(const row of resourceRows){
@@ -40,13 +43,31 @@ export async function GET(_:Request,context:Context){try{
    resources[row.kind].total++;
    if(row.publishedRevisionId)resources[row.kind].published++;
   }
+  const pagesByGroup:Record<string,{total:number;published:number}>={};
+  const entriesByKind:Record<string,{total:number;published:number}>={FORM:{total:0,published:0},GUIDE:{total:0,published:0},EVENT:{total:0,published:0},ARTICLE:{total:0,published:0},FAQ:{total:0,published:0},SETTINGS:{total:0,published:0}};
+  for(const row of siteRows){
+   if(row.kind==="PAGE"){
+    const group=typeof row.draftRevision?.data==="object"&&row.draftRevision?.data&&"group" in row.draftRevision.data?String((row.draftRevision.data as {group?:unknown}).group||""):"";
+    if(!group)continue;
+    const bucket=pagesByGroup[group]??(pagesByGroup[group]={total:0,published:0});
+    bucket.total++;
+    if(row.publishedRevisionId)bucket.published++;
+    continue;
+   }
+   const bucket=entriesByKind[row.kind];
+   if(!bucket)continue;
+   bucket.total++;
+   if(row.publishedRevisionId)bucket.published++;
+  }
   return reply({
    aboutPages:aboutPages.map(p=>({id:p.id,slug:p.slug,title:p.draftRevision?.title||p.slug,navOrder:p.draftRevision?.navOrder??99,published:!!p.publishedRevisionId,hasDraftChanges:!!p.publishedRevisionId&&p.draftRevisionId!==p.publishedRevisionId})).sort((a,b)=>a.navOrder-b.navOrder||a.title.localeCompare(b.title)),
    mediaCount,
    sourcesToReview,
    taxonomy:{faculties,units,semesters,subjectsTotal,subjectsPublished,subjectsDraft,importsPending},
    papers:{total:papersTotal,published:papersPublished},
-   resources
+   resources,
+   site:{pagesByGroup,entriesByKind},
+   ...(user.role==="ADMIN"?{enquiries:{total:enquiryTotal,newCount:enquiryNew}}:{})
   });
  }
  if(resource==="pages"){

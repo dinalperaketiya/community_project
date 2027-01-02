@@ -18,15 +18,52 @@ export async function authorize(permission:Permission="edit"){
  if(!(permissions[permission] as readonly Role[]).includes(admin.role))throw new HttpError(403,"Your role does not allow this action.");
  return admin;
 }
-export function checkOrigin(request:Request){
- const configured=process.env.APP_ORIGIN;if(!configured)throw new HttpError(503,"APP_ORIGIN is not configured.");
- if(request.headers.get("origin")!==new URL(configured).origin)throw new HttpError(403,"Invalid request origin.");
+const loopbackHosts = new Set(["localhost","127.0.0.1","[::1]"]);
+
+function webOrigin(value: string | null | undefined) {
+ if (!value) return null;
+ try {
+  const url = new URL(value.trim());
+  return (url.protocol === "http:" || url.protocol === "https:") && !url.username && !url.password ? url : null;
+ } catch {
+  return null;
+ }
 }
-export function secureCookie(){return new URL(process.env.APP_ORIGIN||"http://localhost").protocol==="https:"}
-export async function createSession(administratorId:string){
+
+export function checkOrigin(request: Request): URL {
+ const configured = webOrigin(process.env.APP_ORIGIN);
+ if (!configured) throw new HttpError(503,"Configure a valid APP_ORIGIN for the library website.");
+
+ const header = request.headers.get("origin");
+ const origin = webOrigin(header);
+ const fetchSite = request.headers.get("sec-fetch-site");
+ if (!origin || origin.origin !== header || (fetchSite !== null && fetchSite !== "same-origin")) {
+  throw new HttpError(403,"Submit this form from the library website in the same browser tab.");
+ }
+
+ const target = new URL(request.url);
+ // Next may normalize the request URL's hostname, while Host retains the
+ // actual loopback name and port used to open the site.
+ const host = request.headers.get("host")?.toLowerCase() || target.host;
+ if (loopbackHosts.has(configured.hostname) && loopbackHosts.has(origin.hostname)) {
+  if (origin.protocol === target.protocol && origin.host === host) return origin;
+ } else {
+  const aliases = (process.env.APP_ALLOWED_ORIGINS ?? "").split(",")
+   .map(webOrigin)
+   .filter((alias): alias is URL => alias !== null && (configured.protocol !== "https:" || alias.protocol === "https:"));
+  const approved = [configured,...aliases];
+  // Match known public hosts directly. A reverse proxy may use an internal
+  // upstream Host, in which case only the explicit public allowlist applies.
+  const knownHost = approved.some(address => address.host === host);
+  if ((!knownHost || origin.host === host) && approved.some(address => address.origin === origin.origin)) return origin;
+ }
+ throw new HttpError(403,"This form requires an approved library website address. Open the official site and try again.");
+}
+
+export async function createSession(administratorId:string,origin:URL){
  const token=randomBytes(32).toString("hex");const expiresAt=new Date(Date.now()+8*60*60*1000);
  await db.session.create({data:{tokenHash:tokenHash(token),administratorId,expiresAt}});
- (await cookies()).set(cookieName,token,{httpOnly:true,secure:secureCookie(),sameSite:"strict",path:"/",expires:expiresAt});
+ (await cookies()).set(cookieName,token,{httpOnly:true,secure:origin.protocol==="https:",sameSite:"strict",path:"/",expires:expiresAt});
 }
 export function clientAddress(request:Request){return process.env.TRUST_PROXY==="true"?request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown":"shared"}
 export async function rateLimit(key:string,limit:number,windowMs=15*60*1000){

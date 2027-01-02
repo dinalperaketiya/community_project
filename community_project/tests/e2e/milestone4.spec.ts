@@ -4,6 +4,7 @@ import {randomBytes,randomUUID} from "node:crypto";
 import {unlink} from "node:fs/promises";
 import path from "node:path";
 import {PDFDocument} from "pdf-lib";
+import sharp from "sharp";
 import {db} from "../../lib/db";
 import {hashPassword} from "../../lib/password";
 import {mediaRoot} from "../../lib/media";
@@ -234,4 +235,81 @@ test("dashboard opens the correct section, and the block editor previews and pub
  await page.goto("/"+id+"-blocks");
  await expect(page.getByRole("heading",{level:1})).toHaveText("Milestone 4 block editor");
  await expect(page.getByText("formatted",{exact:true})).toBeVisible();
+});
+
+test("homepage highlight uploads persist, preview with blur, and can be hidden after publishing",async({page,request})=>{
+ await login(page.request,"ADMIN");
+ previousSettings=await db.siteEntry.findUniqueOrThrow({where:{kind_key:{kind:"SETTINGS",key:"website"}},select:{id:true,version:true,draftRevisionId:true,publishedRevisionId:true}});
+ const settingsId=previousSettings.id;
+ const imageAlt="New homepage highlight test image";
+ const title="Explore the library collections";
+ const card=(name:string)=>page.locator("article.highlight").filter({has:page.getByRole("heading",{name,exact:true})});
+ const editor=()=>page.getByRole("group",{name:"Highlights",exact:true}).locator(":scope > .array-row").first();
+ async function openHomepage() {
+  const homepage=page.getByText("Homepage",{exact:true});
+  if (!(await editor().isVisible())) await homepage.click();
+  return editor();
+ }
+ async function saveDraft() {
+  await page.getByRole("button",{name:"Save draft",exact:true}).click();
+  await expect(page.getByRole("status")).toContainText("Draft saved");
+  const saved=await db.siteEntry.findUniqueOrThrow({where:{id:settingsId},select:{draftRevisionId:true}});
+  revisions.push(saved.draftRevisionId!);
+ }
+ try {
+  await page.goto("/admin/site-settings");
+  await page.getByRole("button",{name:/SUSL Library.*website/i}).click();
+  const highlight=await openHomepage();
+  const pixels=await sharp({create:{width:120,height:80,channels:3,background:"#741a32"}}).jpeg().toBuffer();
+  await highlight.getByText("Upload a new image here",{exact:true}).click();
+  await highlight.getByLabel("New image file").setInputFiles({name:"highlight.jpeg",mimeType:"image/jpeg",buffer:pixels});
+  await highlight.getByLabel("New image alternative text").fill(imageAlt);
+  await highlight.getByLabel("New image usage permission").fill("Created for the automated homepage image test.");
+  const uploaded=page.waitForResponse(response=>response.url().endsWith("/api/admin/media")&&response.request().method()==="POST");
+  await highlight.getByRole("button",{name:"Upload and use new image"}).click();
+  const upload=await uploaded;
+  expect(upload.ok()).toBe(true);
+  const image=await upload.json() as {id:string};
+  mediaIds.push(image.id);
+  await expect(highlight.getByRole("radio",{name:"Use new image"})).toBeChecked();
+  await highlight.getByRole("slider",{name:"Image blur"}).press("End");
+  await page.getByRole("button",{name:"Preview draft"}).click();
+  await expect(card(title).getByRole("img",{name:imageAlt})).toHaveCSS("filter","blur(20px)");
+  expect((await request.get("/media/"+image.id)).status()).toBe(404);
+  await page.getByRole("button",{name:"Continue editing"}).click();
+  await saveDraft();
+  await page.reload();
+  await page.getByRole("button",{name:/SUSL Library.*website/i}).click();
+  await expect((await openHomepage()).getByRole("radio",{name:"Use new image"})).toBeChecked();
+  await page.getByRole("button",{name:"Publish",exact:true}).click();
+  await expect(page.getByRole("status")).toHaveText("Published.");
+  expect((await request.get("/media/"+image.id)).status()).toBe(200);
+
+  const publicPage=await page.context().newPage();
+  try {
+   await publicPage.setViewportSize({width:390,height:844});
+   await publicPage.goto("/");
+   const photo=publicPage.locator("article.highlight").filter({has:publicPage.getByRole("heading",{name:title})}).getByRole("img",{name:imageAlt});
+   await expect(photo).toBeVisible();
+   await expect(photo).toHaveCSS("filter","blur(20px)");
+   await photo.scrollIntoViewIfNeeded();
+   await expect.poll(()=>photo.evaluate(image=>(image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+
+   await (await openHomepage()).getByRole("checkbox",{name:"Show image on website"}).uncheck();
+   await saveDraft();
+   await page.getByRole("button",{name:"Publish",exact:true}).click();
+   await expect(page.getByRole("status")).toHaveText("Published.");
+   await publicPage.reload();
+   await expect(photo).toHaveCount(0);
+   await expect(publicPage.getByRole("heading",{name:title,exact:true})).toBeVisible();
+   expect((await request.get("/media/"+image.id)).status()).toBe(404);
+  } finally {
+   await publicPage.close();
+  }
+ } finally {
+  const {id:settingsId,...state}=previousSettings;
+  await db.siteEntry.update({where:{id:settingsId},data:state});
+  await db.siteRevision.deleteMany({where:{id:{in:revisions}}});
+  previousSettings=undefined;
+ }
 });

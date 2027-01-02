@@ -36,7 +36,7 @@ async function api<T>(url:string,method="GET",body?:unknown):Promise<T>{
 }
 
 const sectionDescriptions:Record<string,string>={
- overview:"Follow the website structure from top to bottom. Click any block to edit it.",
+ overview:"Follow the website structure from top to bottom. Click any section or tool to manage it.",
  pages:"Manage the pages shown under the About menu.",
  media:"Upload and manage images and PDFs used on the site.",
  sources:"Review source pages and verification notes.",
@@ -82,7 +82,10 @@ export default function Dashboard({user,path}:{user:User;path:string[]}){
 
  const groups:NavGroup[]=[
   {label:"",items:[{id:"overview",name:"Dashboard",icon:LayoutDashboard}]},
-  {label:"ABOUT",items:[{id:"pages",name:"About pages",icon:BookOpen}]},
+  {label:"SITE PAGES",items:[
+   {id:"pages",name:"About pages",icon:BookOpen},
+   ...adminSections.filter(section=>section.group).map(section=>({id:section.id,name:section.title,icon:section.icon}))
+  ]},
   {label:"FIND RESOURCES",items:[
    {id:"resources-past-papers",name:"Past Papers",icon:FileText},
    {id:"resources-databases",name:"E-Databases",icon:Database},
@@ -94,12 +97,11 @@ export default function Dashboard({user,path}:{user:User;path:string[]}){
   ...(isAdmin?[{label:"PAST PAPER SETUP",items:[
    {id:"resources-faculties",name:"Faculties & Programmes",icon:Building2},
    {id:"resources-semesters",name:"Semesters",icon:Layers},
-   {id:"resources-subjects",name:"Subjects",icon:GraduationCap},
-   {id:"resources-resource-settings",name:"Resource Settings",icon:Settings}
+   {id:"resources-subjects",name:"Subjects",icon:GraduationCap}
   ]}]:[]),
-  ...adminSections.filter(section=>section.group).map(section=>({label:section.group!.toUpperCase(),items:[{id:section.id,name:section.title,icon:section.icon}]})),
-  {label:"SITE TOOLS",items:[
+  {label:"SETTINGS & TOOLS",items:[
    ...adminSections.filter(section=>!section.group&&isAdmin).map(section=>({id:section.id,name:section.title,icon:section.icon})),
+   ...(isAdmin?[{id:"resources-resource-settings",name:"Resource Settings",icon:Settings}]:[]),
    {id:"media",name:"Media library",icon:Images},
    {id:"sources",name:"Source review",icon:FileCheck2},
    ...(canPublish?[{id:"audit",name:"Audit history",icon:History}]:[]),

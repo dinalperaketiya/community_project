@@ -5,11 +5,19 @@ import {ArrowDown,ArrowUp,Plus,Trash2,Upload} from "lucide-react";
 import ImagePicker from "../admin/image-picker";
 import {label as fieldLabel,type MediaOption} from "../admin/fields";
 import {blockTemplates} from "../../lib/site/defaults";
-import {articleSections,groups,homeSections,type Block} from "../../lib/site/schema";
+import {articleSections,groups,homeSections,imageBlurFilter,type Block} from "../../lib/site/schema";
 
 export type FormValue = string | number | boolean | FormValue[] | FormObject;
 export type FormObject = {[key:string]:FormValue};
-type MediaProps = {media:MediaOption[];onUpload:(item:MediaOption)=>void};
+type MediaProps = {media:MediaOption[];onUpload:(item:MediaOption)=>void;onUploadStateChange?:(uploading:boolean)=>void};
+const imagePlacement:Record<string,{label:string;description:string}> = {
+ banners:{label:"Banner background",description:"Appears behind the homepage banner text. Clearing the selection restores the default background."},
+ highlights:{label:"Highlight photo",description:"Appears above the highlight title on the homepage."},
+ quickLinks:{label:"Quick-access thumbnail",description:"Appears beside the quick-access link on the homepage."},
+ serviceLinks:{label:"Service thumbnail",description:"Appears beside the service link on the homepage."},
+ logo:{label:"University logo",description:"Appears in the website header."},
+};
+const imageFields = new Set(["kind","originalImageId","uploadedImageId","imageVisible","imageBlur"]);
 const labels:Record<string,string> = {
  href:"Destination URL",mediaId:"PDF document",homeOrder:"Homepage section order",navigation:"Header menus",logo:"University logo",
  sourceUrls:"Official source URLs",reviewNotes:"Administrator review notes",body:"Content",title:"Title",summary:"Summary",
@@ -106,12 +114,12 @@ function PdfPicker({value,onChange,media,onUpload}:{value:string;onChange:(value
  </details></>;
 }
 
-function EditBlocks({name,items,onChange,media,onUpload}:{name:string;items:Block[];onChange:(items:Block[])=>void}&MediaProps) {
+function EditBlocks({name,items,onChange,media,onUpload,onUploadStateChange}:{name:string;items:Block[];onChange:(items:Block[])=>void}&MediaProps) {
  const [kind,setKind] = useState<Block["kind"]>("richText");
  return <>
   <Rows name={name} items={items} onChange={onChange} render={(value,change)=><details className="site-admin-details">
    <summary>{value.title} · {blockLabels[value.kind]}</summary>
-   <SiteFields value={value as FormObject} onChange={next=>change(next as Block)} media={media} onUpload={onUpload}/>
+   <SiteFields value={value as FormObject} onChange={next=>change(next as Block)} media={media} onUpload={onUpload} onUploadStateChange={onUploadStateChange}/>
   </details>}/>
   <div className="site-editor-add"><label>Block type<select value={kind} onChange={e=>setKind(e.target.value as Block["kind"])}>
    {Object.entries(blockLabels).map(([key,name])=><option key={key} value={key}>{name}</option>)}
@@ -119,15 +127,29 @@ function EditBlocks({name,items,onChange,media,onUpload}:{name:string;items:Bloc
  </>;
 }
 
-export function SiteFields({value,onChange,media,onUpload}:{value:FormObject;onChange:(value:FormObject)=>void}&MediaProps) {
+export function SiteFields({value,onChange,media,onUpload,onUploadStateChange,placement}:{value:FormObject;onChange:(value:FormObject)=>void;placement?:string}&MediaProps) {
  const change = (key:string,item:FormValue) => onChange({...value,[key]:item});
- return <div className="site-admin-fields">{Object.entries(value).filter(([key])=>key!=="kind").map(([key,item])=>{
+ return <div className="site-admin-fields">{Object.entries(value).filter(([key])=>!imageFields.has(key)).map(([key,item])=>{
   const name = labels[key]||fieldLabel(key);
-  if (key==="imageId") return <ImagePicker key={key} value={{imageId:item as string}} media={media} onMediaUploaded={onUpload} onChange={image=>change(key,image.imageId)}/>;
+  if (key==="imageId") {
+   const imageVisible = value.imageVisible!==false;
+   const blur = Number(value.imageBlur??0);
+   return <div key={key} className="site-image-field">
+    <ImagePicker {...(placement?imagePlacement[placement]:undefined)}
+     clearLabel="Clear selected image" previewFilter={imageVisible?imageBlurFilter(blur):undefined}
+     value={{imageId:item as string,originalImageId:value.originalImageId as string|undefined,uploadedImageId:value.uploadedImageId as string|undefined}}
+     media={media} onMediaUploaded={onUpload} onUploadStateChange={onUploadStateChange}
+     onChange={image=>onChange({...value,imageId:image.imageId,originalImageId:image.originalImageId??"",uploadedImageId:image.uploadedImageId??""})}/>
+    {placement!=="logo"&&<div className="site-image-appearance">
+     <label className="site-check"><input type="checkbox" checked={imageVisible} onChange={e=>change("imageVisible",e.target.checked)}/> Show image on website</label>
+     <label>Image blur <span>{blur}%</span><input aria-label="Image blur" aria-valuetext={blur+"%"} type="range" min={0} max={100} step={1} value={blur} disabled={!imageVisible} onChange={e=>change("imageBlur",Number(e.target.value))}/></label>
+    </div>}
+   </div>;
+  }
   if (key==="mediaId") return <PdfPicker key={key} value={item as string} media={media} onUpload={onUpload} onChange={val=>change(key,val)}/>;
   if (typeof item==="boolean") return <label className="site-check" key={key}><input type="checkbox" checked={item} onChange={e=>change(key,e.target.checked)}/>{name}</label>;
   if (Array.isArray(item)) {
-   if (["blocks","announcements","homeBlocks"].includes(key)) return <EditBlocks key={key} name={name} items={item as Block[]} onChange={next=>change(key,next)} media={media} onUpload={onUpload}/>;
+   if (["blocks","announcements","homeBlocks"].includes(key)) return <EditBlocks key={key} name={name} items={item as Block[]} onChange={next=>change(key,next)} media={media} onUpload={onUpload} onUploadStateChange={onUploadStateChange}/>;
    if (key==="homeOrder") return <Rows key={key} name={name} items={item as string[]} onChange={next=>change(key,next)} create={homeSections.find(section=>!item.includes(section))?()=>homeSections.find(section=>!item.includes(section))!:undefined} render={val=><span>{val}</span>}/>;
    if (key==="rows"&&value.kind==="table") return <Rows key={key} name="Table rows" items={item as string[][]} onChange={next=>change(key,next)}
     create={()=>Array.from(value.columns as string[],()=>"")} render={(row,edit)=><div className="form-grid">{(value.columns as string[]).map((column,i)=><label key={i}>{column}<input value={row[i]??""} onChange={e=>edit((value.columns as string[]).map((_,j)=>j===i?e.target.value:row[j]??""))}/></label>)}</div>}/>;
@@ -144,9 +166,9 @@ export function SiteFields({value,onChange,media,onUpload}:{value:FormObject;onC
     render={(val,edit,i)=><input type={key==="sourceUrls"?"url":"text"} aria-label={`${name} entry ${i+1}`} value={val} onChange={e=>edit(e.target.value)}/>}/>;
    const template = key==="items"&&value.kind==="accordion"?{question:"",answer:""}:entryTemplates[key];
    return <Rows key={key} name={name} items={item as FormObject[]} onChange={next=>change(key,next)} create={()=>structuredClone(template) as FormObject}
-    render={(val,edit)=><SiteFields value={val} onChange={edit} media={media} onUpload={onUpload}/>}/>;
+    render={(val,edit)=><SiteFields value={val} onChange={edit} media={media} onUpload={onUpload} onUploadStateChange={onUploadStateChange} placement={key}/>}/>;
   }
-  if (typeof item==="object") return <details className="site-admin-details" key={key}><summary>{name}</summary><SiteFields value={item} onChange={val=>change(key,val)} media={media} onUpload={onUpload}/></details>;
+  if (typeof item==="object") return <details className="site-admin-details" key={key}><summary>{name}</summary><SiteFields value={item} onChange={val=>change(key,val)} media={media} onUpload={onUpload} onUploadStateChange={onUploadStateChange} placement={key}/></details>;
   if (choices[key]) return <label key={key}>{name}<select value={item} onChange={e=>change(key,e.target.value)}>{choices[key].map(option=><option key={option}>{option}</option>)}</select></label>;
   if ((key==="body"&&["richText","card","notice"].includes(String(value.kind)))||key==="answer") return <FormattedText key={key} name={name} value={item as string} onChange={val=>change(key,val)}/>;
   if (["body","summary","seoDescription","reviewNotes"].includes(key)) return <label key={key}>{name}<textarea rows={3} value={item} onChange={e=>change(key,e.target.value)}/></label>;

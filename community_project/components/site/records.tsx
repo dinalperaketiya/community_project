@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {ArrowRight, CalendarDays, Newspaper} from "lucide-react";
 import {Blocks, Documents, Gallery, RichText, SiteImage} from "./blocks";
-import {isUpcoming, registrationOpen, relativeDate, type SiteData} from "../../lib/site/schema";
+import {displayedImageId,isUpcoming, registrationOpen, relativeDate, type SiteData} from "../../lib/site/schema";
 import type {PublicEntry} from "../../lib/site/repository";
 
 export function formatDate(value:string) {
@@ -10,7 +10,7 @@ export function formatDate(value:string) {
 
 export function ArticleCards({entries,alts}:{entries:PublicEntry<"ARTICLE">[];alts?:Record<string,string>}) {
  return entries.length ? <div className="highlight-grid site-articles">{entries.map(({key,data})=><article className="highlight" key={key}>
-  <Link className="site-card-image" href={"/news/"+key} tabIndex={-1} aria-hidden="true">{data.imageId?<SiteImage id={data.imageId} alts={alts}/>:<Newspaper size={41}/>}</Link>
+  <Link className="site-card-image" href={"/news/"+key} tabIndex={-1} aria-hidden="true">{displayedImageId(data)?<SiteImage id={data.imageId} imageBlur={data.imageBlur} alts={alts} decorative/>:<Newspaper size={41}/>}</Link>
   <div className="highlight-body"><span>{data.category}</span><h3><Link href={"/news/"+key}>{data.title}</Link></h3><p>{data.summary}</p>
    <time dateTime={data.publicationDate}>{formatDate(data.publicationDate)}</time><Link className="text-link" href={"/news/"+key}>Read article <ArrowRight size={16}/></Link>
   </div>
@@ -19,14 +19,14 @@ export function ArticleCards({entries,alts}:{entries:PublicEntry<"ARTICLE">[];al
 
 export function ArticleBody({data,alts}:{data:SiteData<"ARTICLE">;alts?:Record<string,string>}) {
  return <><p className="site-byline">{data.department} · <time dateTime={data.publicationDate}>{formatDate(data.publicationDate)}</time></p>
-  <SiteImage id={data.imageId} alts={alts} className="about-feature-image"/><Blocks blocks={data.blocks} alts={alts}/>
-  {!!data.gallery.length&&<section><h2>Gallery</h2><Gallery images={data.gallery} alts={alts}/></section>}
+  <SiteImage id={data.imageId} imageVisible={data.imageVisible} imageBlur={data.imageBlur} alts={alts} className="about-feature-image"/><Blocks blocks={data.blocks} alts={alts}/>
+  {data.gallery.some(displayedImageId)&&<section><h2>Gallery</h2><Gallery images={data.gallery} alts={alts}/></section>}
   {!!data.attachments.length&&<section><h2>Attachments</h2><Documents items={data.attachments}/></section>}
  </>;
 }
 
 export function GuideBody({data,alts}:{data:SiteData<"GUIDE">;alts?:Record<string,string>}) {
- return <><SiteImage id={data.imageId} className="about-feature-image" alts={alts}/><Blocks blocks={data.blocks} alts={alts}/>
+ return <><SiteImage id={data.imageId} imageVisible={data.imageVisible} imageBlur={data.imageBlur} className="about-feature-image" alts={alts}/><Blocks blocks={data.blocks} alts={alts}/>
   <div className="link-list">{data.links.map((item,i)=><a key={i} href={item.href}>{item.label}<ArrowRight size={16}/></a>)}</div>
   <Documents items={data.attachments}/>
  </>;
@@ -34,7 +34,7 @@ export function GuideBody({data,alts}:{data:SiteData<"GUIDE">;alts?:Record<strin
 
 export function EventCard({data,alts,today=relativeDate()}:{data:SiteData<"EVENT">;alts?:Record<string,string>;today?:string}) {
  return <article className="detail-card site-event">
-  <SiteImage id={data.imageId} alts={alts}/>
+  <SiteImage id={data.imageId} imageVisible={data.imageVisible} imageBlur={data.imageBlur} alts={alts}/>
   <p className="site-byline"><CalendarDays size={17}/> <time dateTime={data.date}>{formatDate(data.date)}</time>{data.endDate&&data.endDate!==data.date&&<> – <time dateTime={data.endDate}>{formatDate(data.endDate)}</time></>}</p>
   <h3>{data.title}</h3><p>{data.category}{data.venue&&" · "+data.venue}</p><p>{data.summary}</p>
   {registrationOpen(data,today)&&<a className="button secondary small" href={data.registrationUrl}>Register <ArrowRight size={16}/></a>}

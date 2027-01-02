@@ -26,7 +26,7 @@ async function AdditionalContent({slug}:{slug:string}) {
  if (slug==="research") {
   const entries = (await publicEntries("GUIDE")).sort((a,b)=>a.data.title.localeCompare(b.data.title));
   const alts = await mediaAlts(entries);
-  return entries.length ? <section><h2>Research guides</h2><div className="detail-grid">{entries.map(({key,data})=><article className="detail-card" key={key}><SiteImage id={data.imageId} alts={alts}/><p className="muted">{data.category}</p><h3>{data.title}</h3><p>{data.summary}</p><Link className="text-link" href={"/research/guides/"+key}>Open guide <ArrowRight size={16}/></Link></article>)}</div></section> : null;
+  return entries.length ? <section><h2>Research guides</h2><div className="detail-grid">{entries.map(({key,data})=><article className="detail-card" key={key}><SiteImage id={data.imageId} imageVisible={data.imageVisible} imageBlur={data.imageBlur} alts={alts}/><p className="muted">{data.category}</p><h3>{data.title}</h3><p>{data.summary}</p><Link className="text-link" href={"/research/guides/"+key}>Open guide <ArrowRight size={16}/></Link></article>)}</div></section> : null;
  }
  if (articleSections.some(section=>section===slug)) {
   const rows = await publicArticles();
