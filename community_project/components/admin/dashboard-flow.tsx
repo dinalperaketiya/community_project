@@ -6,6 +6,7 @@ import {
  Database,Newspaper,BookMarked,Library,Landmark,Settings,Images,FileCheck2,History,ShieldCheck,Plus,ExternalLink,Inbox
 } from "lucide-react";
 
+import {dashboardArea,permits,type AccountAccess} from "../../lib/accounts/permissions";
 import {adminSections,entryIcon} from "../site/admin-menu";
 
 type CountPair={total:number;published:number};
@@ -26,11 +27,18 @@ function countSummary(count?:CountPair){
  return draft>0?`${count.published} live · ${draft} draft`:`${count.published} live`;
 }
 
-export default function DashboardFlow({role}:{role:string}){
+export default function DashboardFlow({access}:{access:AccountAccess}){
  const [data,setData]=useState<OverviewData|null>(null);
  const [error,setError]=useState("");
- const isAdmin=role==="ADMIN";
- const canPublish=role!=="EDITOR";
+ const canManageSettings=permits(access,"settings");
+ const canEditPapers=permits(access,"papers");
+ const canEditTaxonomy=permits(access,"taxonomy");
+ const canEditAbout=permits(access,"about");
+ const canEditResources=permits(access,"resources");
+ const hasAbout=canEditAbout;
+ const hasResources=canEditPapers||canEditTaxonomy||canEditResources;
+ const hasPrimary=hasAbout||hasResources;
+ const hasTools=canManageSettings||permits(access,"media")||permits(access,"sources")||permits(access,"audit")||permits(access,"users");
 
  useEffect(()=>{
   fetch("/api/admin/overview")
@@ -43,7 +51,7 @@ export default function DashboardFlow({role}:{role:string}){
 
  const aboutPublished=data.aboutPages.filter(p=>p.published).length;
  const r=data.resources;
- const siteSections=adminSections.filter(section=>section.group);
+ const siteSections=adminSections.filter(section=>section.group&&permits(access,dashboardArea(section.id)!));
  const settingsSection=adminSections.find(section=>section.id==="site-settings");
  const inboxSection=adminSections.find(section=>section.id==="site-inbox");
  const settingsCount=data.site?.entriesByKind.SETTINGS;
@@ -51,10 +59,10 @@ export default function DashboardFlow({role}:{role:string}){
  const enquiryTotal=data.enquiries?.total??0;
 
  const pastPaperSteps=[
-  {href:isAdmin?"/admin/resources-faculties":null,icon:Building2,title:"Faculties & Programmes",meta:`${data.taxonomy.faculties} faculties · ${data.taxonomy.units} units`},
-  {href:isAdmin?"/admin/resources-semesters":null,icon:Layers,title:"Semesters",meta:`${data.taxonomy.semesters} semesters`},
-  {href:isAdmin?"/admin/resources-subjects":null,icon:GraduationCap,title:"Subjects",meta:data.taxonomy.importsPending>0?`${data.taxonomy.subjectsPublished} live · ${data.taxonomy.importsPending} to review`:`${data.taxonomy.subjectsPublished} live · ${data.taxonomy.subjectsDraft} draft`,warn:data.taxonomy.importsPending>0},
-  {href:"/admin/resources-past-papers",icon:FileText,title:"Past Papers",meta:`${data.papers.published} published · ${data.papers.total} total`}
+  {href:canEditTaxonomy?"/admin/resources-faculties":null,icon:Building2,title:"Faculties & Programmes",meta:`${data.taxonomy.faculties} faculties · ${data.taxonomy.units} units`},
+  {href:canEditTaxonomy?"/admin/resources-semesters":null,icon:Layers,title:"Semesters",meta:`${data.taxonomy.semesters} semesters`},
+  {href:canEditTaxonomy?"/admin/resources-subjects":null,icon:GraduationCap,title:"Subjects",meta:data.taxonomy.importsPending>0?`${data.taxonomy.subjectsPublished} live · ${data.taxonomy.importsPending} to review`:`${data.taxonomy.subjectsPublished} live · ${data.taxonomy.subjectsDraft} draft`,warn:data.taxonomy.importsPending>0},
+  {href:canEditPapers?"/admin/resources-past-papers":null,icon:FileText,title:"Past Papers",meta:`${data.papers.published} published · ${data.papers.total} total`}
  ];
  const resourceItems=[
   {href:"/admin/resources-databases",icon:Database,title:"E-Databases",count:r.DATABASE},
@@ -77,8 +85,8 @@ export default function DashboardFlow({role}:{role:string}){
    <span className="flow-stem" aria-hidden="true"/>
   </div>
 
-  <div className="flow-branches">
-   <section className="flow-branch">
+  {hasPrimary&&<div className={"flow-branches"+(hasAbout!==hasResources?" single":"")}>
+   {canEditAbout&&<section className="flow-branch">
     <Link href="/admin/pages" className="flow-branch-head">
      <span className="flow-branch-icon"><BookOpen size={20}/></span>
      <div>
@@ -104,9 +112,9 @@ export default function DashboardFlow({role}:{role:string}){
       <span>Add new About page</span>
      </Link>
     </div>
-   </section>
+   </section>}
 
-   <section className="flow-branch">
+   {(canEditPapers||canEditTaxonomy||permits(access,"resources"))&&<section className="flow-branch">
     <div className="flow-branch-head static">
      <span className="flow-branch-icon"><Library size={20}/></span>
      <div>
@@ -116,7 +124,7 @@ export default function DashboardFlow({role}:{role:string}){
      </div>
     </div>
 
-    <div className="flow-subgroup">
+    {(canEditPapers||canEditTaxonomy)&&<div className="flow-subgroup">
      <div className="flow-subgroup-label">Past Paper Repository <small>(follow 1 → 4)</small></div>
      <div className="flow-step-chain">
       {pastPaperSteps.map((step,i)=>{
@@ -128,7 +136,7 @@ export default function DashboardFlow({role}:{role:string}){
          <strong>{step.title}</strong>
          <small className={step.warn?"flow-warn-text":""}>{step.meta}</small>
         </span>
-        {step.href?<ArrowRight size={15}/>:<small className="muted">Admin</small>}
+        {step.href?<ArrowRight size={15}/>:<small className="muted">Restricted</small>}
        </>;
        return <div key={step.title} className="flow-chain-item">
         {step.href
@@ -138,9 +146,9 @@ export default function DashboardFlow({role}:{role:string}){
        </div>;
       })}
      </div>
-    </div>
+    </div>}
 
-    <div className="flow-subgroup">
+    {permits(access,"resources")&&<div className="flow-subgroup">
      <div className="flow-subgroup-label">Collections & E-Resources</div>
      <div className="flow-node-list compact">
       {resourceItems.map(item=>{
@@ -155,11 +163,11 @@ export default function DashboardFlow({role}:{role:string}){
        </Link>;
       })}
      </div>
-    </div>
-   </section>
-  </div>
+    </div>}
+   </section>}
+  </div>}
 
-  <div className="flow-secondary-wrap">
+  {siteSections.length>0&&<div className="flow-secondary-wrap">
    <span className="flow-stem short" aria-hidden="true"/>
    <div className="flow-subgroup-label centered">Services, Research, News & Help</div>
    <div className="flow-secondary-branches">
@@ -187,7 +195,7 @@ export default function DashboardFlow({role}:{role:string}){
          <small className="flow-count">{countSummary(c)}</small>
         </div>;
        })}
-       {section.id==="site-help"&&isAdmin&&inboxSection&&(
+       {section.id==="site-help"&&permits(access,"inbox")&&inboxSection&&(
         <div className="flow-node flow-node-row flow-node-connected">
          <Inbox size={16}/>
          <Link href={"/admin/"+inboxSection.id} className="flow-node-link">{inboxSection.title}</Link>
@@ -200,41 +208,41 @@ export default function DashboardFlow({role}:{role:string}){
      </section>;
     })}
    </div>
-  </div>
+  </div>}
 
-  <div className="flow-tools-wrap">
+  {hasTools&&<div className="flow-tools-wrap">
    <span className="flow-stem short" aria-hidden="true"/>
    <div className="flow-subgroup-label centered">Settings & Tools</div>
    <div className="flow-tools-row">
-    {isAdmin&&settingsSection&&(
+    {canManageSettings&&settingsSection&&(
      <Link href={"/admin/"+settingsSection.id} className="flow-tool-chip">
       <settingsSection.icon size={17}/>
       <span><strong>{settingsSection.title}</strong><small>{settingsCount?.published?"Homepage & menus live":"Setup homepage & menus"}</small></span>
      </Link>
     )}
-    {isAdmin&&(
+    {canManageSettings&&(
      <Link href="/admin/resources-resource-settings" className="flow-tool-chip">
       <Settings size={17}/>
       <span><strong>Resource Settings</strong><small>Find Resources headings</small></span>
      </Link>
     )}
-    <Link href="/admin/media" className="flow-tool-chip">
+    {permits(access,"media")&&<Link href="/admin/media" className="flow-tool-chip">
      <Images size={17}/><span><strong>Media library</strong><small>{data.mediaCount} files</small></span>
-    </Link>
-    <Link href="/admin/sources" className="flow-tool-chip">
+    </Link>}
+    {permits(access,"sources")&&<Link href="/admin/sources" className="flow-tool-chip">
      <FileCheck2 size={17}/><span><strong>Source review</strong><small>{data.sourcesToReview} to review</small></span>
-    </Link>
-    {canPublish&&(
+    </Link>}
+    {permits(access,"audit")&&(
      <Link href="/admin/audit" className="flow-tool-chip">
       <History size={17}/><span><strong>Audit history</strong><small>Activity log</small></span>
      </Link>
     )}
-    {isAdmin&&(
+    {permits(access,"users")&&(
      <Link href="/admin/access-control" className="flow-tool-chip">
       <ShieldCheck size={17}/><span><strong>Access control</strong><small>Team & invites</small></span>
      </Link>
     )}
    </div>
-  </div>
+  </div>}
  </div>;
 }

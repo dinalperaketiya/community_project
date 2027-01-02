@@ -13,7 +13,9 @@ type Paper={
 };
 const fresh:PaperData={subjectId:'',assetId:'',year:new Date().getFullYear(),academicYear:'',examType:'Final',sitting:'Main sitting',description:'',visibility:'ADMIN_ONLY'};
 
-export default function PaperAdmin({role}:{role:string}){
+import {permits,type AccountAccess} from "../../lib/accounts/permissions";
+
+export default function PaperAdmin({access}:{access:AccountAccess}){
  const [tax,setTax]=useState<Taxonomy>({faculties:[],units:[],semesters:[],subjects:[]});
  const [rows,setRows]=useState<Paper[]>([]);
  const [edit,setEdit]=useState<Paper|null>(null);
@@ -33,8 +35,8 @@ export default function PaperAdmin({role}:{role:string}){
  const [preview,setPreview]=useState(false);
  const [status,setStatus]=useState('DRAFT');
  const [assets,setAssets]=useState<{id:string;originalName:string;_count:{revisions:number}}[]>([]);
- const canPublish=role!=='EDITOR';
- const isAdmin=role==='ADMIN';
+ const canPublish=permits(access,'papers','publish');
+ const canManageTaxonomy=permits(access,'taxonomy');
 
  async function load(){
   const [t,p,s,a]=await Promise.all([
@@ -105,8 +107,8 @@ export default function PaperAdmin({role}:{role:string}){
  );
 
  return <>
-  <HierarchyStepper current="past-papers" role={role}/>
-  {!tax.subjects.length&&isAdmin&&(
+  <HierarchyStepper current="past-papers" canManageTaxonomy={canManageTaxonomy}/>
+  {!tax.subjects.length&&canManageTaxonomy&&(
    <p className="admin-alert success">Start by adding or importing subjects first: <Link className="text-link" href="/admin/resources-subjects">Open Subjects →</Link></p>
   )}
   {error&&<p role="alert" className="admin-alert error">{error}</p>}

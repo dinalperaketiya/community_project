@@ -13,7 +13,7 @@ loadEnvConfig(process.cwd());
 const origin=process.env.TEST_BASE_URL||'http://localhost:3002';
 const prefix='m3-test-'+randomUUID().slice(0,8);
 const password=randomBytes(24).toString('base64url');
-const emails={ADMIN:prefix+'-admin@example.invalid',EDITOR:prefix+'-editor@example.invalid',PUBLISHER:prefix+'-pub@example.invalid'};
+const emails={SUPER_ADMIN:prefix+'-admin@example.invalid',CONTENT_EDITOR:prefix+'-editor@example.invalid',LIBRARIAN:prefix+'-pub@example.invalid'};
 const actors:string[]=[];
 const createdSubjects:string[]=[];
 const createdPapers:string[]=[];
@@ -30,7 +30,7 @@ async function makePdf(labelText:string){
  return Buffer.from(await doc.save());
 }
 
-async function login(ctx:import('@playwright/test').APIRequestContext,role:keyof typeof emails='ADMIN'){
+async function login(ctx:import('@playwright/test').APIRequestContext,role:keyof typeof emails='SUPER_ADMIN'){
  const r=await ctx.post('/api/auth/login',{headers:{origin},data:{email:emails[role],password}});
  expect(r.status()).toBe(200);
 }
@@ -63,14 +63,14 @@ test.afterAll(async()=>{
 
 test('unauthorized resource and past-paper endpoints and cross-origin mutations are blocked',async({page,request})=>{
  await page.goto('/admin/resources-past-papers');
- await expect(page).toHaveURL(/\/admin\/login$/);
+ await expect(page).toHaveURL(/\/login$/);
  for(const endpoint of ['taxonomy','papers','entries','faculties','subjects','imports','assets']){
   expect((await request.get('/api/resources/admin/'+endpoint)).status(),endpoint).toBe(401);
  }
  expect((await request.post('/api/resources/admin/papers',{headers:{origin},data:{}})).status()).toBe(401);
 
  const editor=await requests.newContext({baseURL:origin});
- await login(editor,'EDITOR');
+ await login(editor,'CONTENT_EDITOR');
  expect((await editor.get('/api/resources/admin/subjects')).status()).toBe(403);
  expect((await editor.get('/api/resources/admin/imports')).status()).toBe(403);
  expect((await editor.post('/api/resources/admin/faculties',{headers:{origin},data:{name:'X',slug:'x',order:99,archived:false}})).status()).toBe(403);
@@ -87,7 +87,7 @@ test('full admin past-paper workflow: subject creation, invalid/valid PDF, multi
  const currentYear=new Date().getFullYear();
 
  await page.goto('/admin/login');
- await page.getByLabel('Email address').fill(emails.ADMIN);
+ await page.getByLabel('Username, university ID or email').fill(emails.SUPER_ADMIN);
  await page.getByLabel('Password',{exact:true}).fill(password);
  await page.getByRole('button',{name:'Sign in to dashboard'}).click();
  await expect(page).toHaveURL(/\/admin$/);
@@ -230,7 +230,7 @@ test('full admin past-paper workflow: subject creation, invalid/valid PDF, multi
 
 test('idempotent CSV subject import, duplicate detection and bulk review protection',async({request})=>{
  const admin=await requests.newContext({baseURL:origin});
- await login(admin,'ADMIN');
+ await login(admin,'SUPER_ADMIN');
  const faculty=await db.faculty.findUniqueOrThrow({where:{slug:'geomatics'}});
  const semester=await db.semester.findUniqueOrThrow({where:{facultyId_number:{facultyId:faculty.id,number:2}}});
  const code='CSV'+prefix.slice(-4).toUpperCase();
@@ -269,7 +269,7 @@ test('idempotent CSV subject import, duplicate detection and bulk review protect
 
  // Verify unauthorized access to approve-all, clear-selected and clear-all
  const editor=await requests.newContext({baseURL:origin});
- await login(editor,'EDITOR');
+ await login(editor,'CONTENT_EDITOR');
  expect((await editor.post('/api/resources/admin/imports/approve-all',{headers:{origin},data:{publish:false}})).status()).toBe(403);
  expect((await editor.post('/api/resources/admin/imports/clear-selected',{headers:{origin},data:{ids:['x'],confirm:'CLEAR'}})).status()).toBe(403);
  expect((await editor.post('/api/resources/admin/imports/clear-all',{headers:{origin},data:{csvOnly:true,confirm:'CLEAR'}})).status()).toBe(403);
@@ -293,7 +293,7 @@ test('CSV import UI approve all approves all valid rows and keeps incomplete row
  await db.subjectImport.create({data:{fingerprint:offFp,batch:'Official test '+prefix,proposed:{facultySlug:'geomatics',code:'',name:'Official Incomplete '+prefix,semester:null,department:'',programme:'',sourceUrls:[src],reviewNotes:'Incomplete'},sourceUrl:src,findings:'Incomplete'}});
 
  await page.goto('/admin/login');
- await page.getByLabel('Email address').fill(emails.ADMIN);
+ await page.getByLabel('Username, university ID or email').fill(emails.SUPER_ADMIN);
  await page.getByLabel('Password',{exact:true}).fill(password);
  await page.getByRole('button',{name:'Sign in to dashboard'}).click();
  await expect(page).toHaveURL(/\/admin$/);
@@ -379,7 +379,7 @@ test('CSV import UI approve all approves all valid rows and keeps incomplete row
 
  // Verify EDITOR is forbidden from subjects/bulk-status
  const editor=await requests.newContext({baseURL:origin});
- await login(editor,'EDITOR');
+ await login(editor,'CONTENT_EDITOR');
  expect((await editor.post('/api/resources/admin/subjects/bulk-status',{headers:{origin},data:{status:'DRAFT'}})).status()).toBe(403);
  await editor.dispose();
 });
@@ -405,7 +405,7 @@ test('electronic resources, physical collections, government publications, Koha 
 
  // Admin creates and publishes a Government Publication entry with authorized PDF, verifies public view, then cleans up
  const admin=await requests.newContext({baseURL:origin});
- await login(admin,'ADMIN');
+ await login(admin,'SUPER_ADMIN');
  const pdfBytes=await makePdf('Gazette Sample Notice '+prefix);
  const uploadRes=await admin.post('/api/admin/media',{headers:{origin},multipart:{alt:'Test Gazette '+prefix,rights:'Created for automated Milestone 3 test',sourceUrl:'',file:{name:'gazette.pdf',mimeType:'application/pdf',buffer:pdfBytes}}});
  expect(uploadRes.status()).toBe(200);

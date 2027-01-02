@@ -9,10 +9,10 @@ loadEnvConfig(process.cwd());
 const origin=process.env.TEST_BASE_URL||"http://localhost:3002";
 const prefix="m2-test-"+randomUUID().slice(0,8);
 const password=randomBytes(24).toString("base64url");
-const emails={ADMIN:prefix+'-admin@example.invalid',PUBLISHER:prefix+'-publisher@example.invalid',EDITOR:prefix+'-editor@example.invalid'};
+const emails={SUPER_ADMIN:prefix+'-admin@example.invalid',LIBRARIAN:prefix+'-publisher@example.invalid',CONTENT_EDITOR:prefix+'-editor@example.invalid'};
 const actors:string[]=[];const createdMedia:string[]=[];const createdPages:string[]=[];
 const screenshotDir='.local/screenshots';
-async function login(context:import('@playwright/test').APIRequestContext,role:keyof typeof emails='ADMIN'){
+async function login(context:import('@playwright/test').APIRequestContext,role:keyof typeof emails='SUPER_ADMIN'){
  const response=await context.post('/api/auth/login',{headers:{origin},data:{email:emails[role],password}});expect(response.status()).toBe(200);
 }
 test.beforeAll(async()=>{mkdirSync(screenshotDir,{recursive:true});const passwordHash=await hashPassword(password);for(const role of Object.keys(emails) as (keyof typeof emails)[]){const u=await db.administrator.create({data:{name:'Milestone Test '+role,email:emails[role],passwordHash,role}});actors.push(u.id)}});
@@ -24,30 +24,30 @@ test.afterAll(async()=>{
 test('all existing routes, navigation and external search contracts remain functional',async({page,request})=>{
  const source=readFileSync('content/site.ts','utf8');const slugs=[...source.matchAll(/page\("([^"]+)"/g)].map(m=>m[1]);
  for(const path of ['/',...slugs.map(s=>'/'+s),'/account','/search?q=library']){const response=await request.get(path);expect(response.status(),path).toBe(200)}
- await page.goto('/');await expect(page.getByRole('link',{name:'Admin Login'})).toBeVisible();
+ await page.goto('/');await expect(page.getByRole('link',{name:'Login'})).toBeVisible();
  await page.getByRole('button',{name:'About',exact:true}).click();await expect(page.getByRole('link',{name:'History',exact:true})).toBeVisible();await page.keyboard.press('Escape');await expect(page.getByRole('link',{name:'History',exact:true})).toBeHidden();
  await expect(page.locator('.search-form')).toHaveAttribute('action',/opac.lib.sab.ac.lk/);
  await page.getByRole('button',{name:'E-Repository',exact:true}).click();await expect(page.locator('.search-form')).toHaveAttribute('action',/repo.lib.sab.ac.lk/);
 });
 test('anonymous administration and cross-origin writes are blocked',async({page,request})=>{
- await page.goto('/admin');await expect(page).toHaveURL(/\/admin\/login$/);
+ await page.goto('/admin');await expect(page).toHaveURL(/\/login$/);
  for(const endpoint of ['pages','media','sources','audit','users','me']){expect((await request.get('/api/admin/'+endpoint)).status()).toBe(401)}
  expect((await request.post('/api/admin/pages',{headers:{origin},data:{}})).status()).toBe(401);
- expect((await request.post('/api/auth/login',{headers:{origin:'https://untrusted.example'},data:{email:emails.ADMIN,password}})).status()).toBe(403);
+ expect((await request.post('/api/auth/login',{headers:{origin:'https://untrusted.example'},data:{email:emails.SUPER_ADMIN,password}})).status()).toBe(403);
  await page.screenshot({path:screenshotDir+'/admin-login-desktop.png',fullPage:true});
  await page.setViewportSize({width:390,height:844});await page.reload();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:screenshotDir+'/admin-login-mobile.png',fullPage:true});
 });
 test('editor and publisher roles are enforced server-side',async()=>{
- const editor=await requests.newContext({baseURL:origin});await login(editor,'EDITOR');
+ const editor=await requests.newContext({baseURL:origin});await login(editor,'CONTENT_EDITOR');
  expect((await editor.get('/api/admin/users')).status()).toBe(403);expect((await editor.get('/api/admin/audit')).status()).toBe(403);
  const p=await db.aboutPage.findUniqueOrThrow({where:{slug:'about'}});
  for(const action of ['publish','unpublish','restore'])expect((await editor.post(`/api/admin/pages/${p.id}/${action}`,{headers:{origin},data:{version:p.version}})).status()).toBe(403);
  expect((await editor.delete('/api/admin/pages/'+p.id,{headers:{origin},data:{version:p.version,confirm:'about'}})).status()).toBe(403);
- const publisher=await requests.newContext({baseURL:origin});await login(publisher,'PUBLISHER');expect((await publisher.get('/api/admin/users')).status()).toBe(403);expect((await publisher.get('/api/admin/audit')).status()).toBe(200);
+ const publisher=await requests.newContext({baseURL:origin});await login(publisher,'LIBRARIAN');expect((await publisher.get('/api/admin/users')).status()).toBe(403);expect((await publisher.get('/api/admin/audit')).status()).toBe(200);
  await editor.dispose();await publisher.dispose();
 });
 test('create, validate, preview, publish, edit, restore, order, unpublish and delete a page',async({page,request})=>{
- await page.goto('/admin/login');await page.getByLabel('Email address').fill(emails.ADMIN);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign in to dashboard'}).click();await expect(page).toHaveURL(/\/admin$/);
+ await page.goto('/admin/login');await page.getByLabel('Username, university ID or email').fill(emails.SUPER_ADMIN);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign in to dashboard'}).click();await expect(page).toHaveURL(/\/admin$/);
  await page.screenshot({path:screenshotDir+'/dashboard-desktop.png',fullPage:true});
  await page.getByRole('link',{name:'About pages',exact:true}).click();await page.getByRole('link',{name:'Create page'}).click();
  await page.getByLabel('Page address').fill(prefix);await page.getByLabel('Title',{exact:true}).fill('A tested library page');await page.getByLabel('Intro',{exact:true}).fill('Published through the real dashboard.');await page.getByLabel('Navigation label').fill('Test navigation');
@@ -71,7 +71,7 @@ test('create, validate, preview, publish, edit, restore, order, unpublish and de
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Unpublish page',exact:true}).click();await expect(page.getByRole('status')).toContainText('Page unpublished');expect((await request.get('/'+prefix)).status()).toBe(404);
  page.once('dialog',d=>d.accept(prefix));await page.getByRole('button',{name:'Delete page',exact:true}).click();await expect(page).toHaveURL(/\/admin\/pages$/);expect(await db.aboutPage.findUnique({where:{id}})).toBeNull();
  const cookies=await page.context().cookies();const session=cookies.find(c=>c.name==='susl_admin_session');expect(session?.httpOnly).toBe(true);expect(session?.sameSite).toBe('Strict');
- await page.getByRole('button',{name:'Sign out',exact:true}).click();await expect(page).toHaveURL(/\/admin\/login$/);expect((await page.request.get('/api/admin/pages')).status()).toBe(401);
+ await page.getByRole('button',{name:'Sign out',exact:true}).click();await expect(page).toHaveURL(/\/login$/);expect((await page.request.get('/api/admin/pages')).status()).toBe(401);
 });
 test('media validation, permissions, publication visibility and deletion protection',async({request})=>{
  const admin=await requests.newContext({baseURL:origin});await login(admin);
@@ -98,13 +98,13 @@ test('administrator account changes revoke sessions and audits record mutations'
  const admin=await requests.newContext({baseURL:origin});await login(admin);
  const newPassword=randomBytes(24).toString('base64url');
  const email=prefix+'-managed@example.invalid';
- const created=await admin.post('/api/admin/users',{headers:{origin},data:{name:'Managed test account',email,password:newPassword,role:'EDITOR'}});expect(created.status()).toBe(405);const {id}=await db.administrator.create({data:{name:'Managed test account',email,passwordHash:await hashPassword(newPassword),role:'EDITOR'}});actors.push(id);
+ const created=await admin.post('/api/admin/users',{headers:{origin},data:{name:'Managed test account',email,password:newPassword,role:'CONTENT_EDITOR'}});expect(created.status()).toBe(405);const {id}=await db.administrator.create({data:{name:'Managed test account',email,passwordHash:await hashPassword(newPassword),role:'CONTENT_EDITOR'}});actors.push(id);
  const editor=await requests.newContext({baseURL:origin});expect((await editor.post('/api/auth/login',{headers:{origin},data:{email,password:newPassword}})).status()).toBe(200);
  expect((await editor.get('/api/admin/pages')).status()).toBe(200);
- expect((await admin.put('/api/admin/users/'+id,{headers:{origin},data:{role:'EDITOR',active:false}})).status()).toBe(200);
+ expect((await admin.put('/api/admin/users/'+id,{headers:{origin},data:{role:'CONTENT_EDITOR',active:false}})).status()).toBe(200);
  expect((await editor.get('/api/admin/pages')).status()).toBe(401);
  expect((await editor.post('/api/auth/login',{headers:{origin},data:{email,password:newPassword}})).status()).toBe(401);
- const me=await (await admin.get('/api/admin/me')).json();expect((await admin.put('/api/admin/users/'+me.id,{headers:{origin},data:{role:'EDITOR',active:false}})).status()).toBe(422);
+ const me=await (await admin.get('/api/admin/me')).json();expect((await admin.put('/api/admin/users/'+me.id,{headers:{origin},data:{role:'CONTENT_EDITOR',active:false}})).status()).toBe(422);
  const audit=await (await admin.get('/api/admin/audit')).json();expect(audit.some((r:{action:string;entityId:string})=>r.action==='UPDATE_ADMINISTRATOR'&&r.entityId===id)).toBe(true);
  await db.session.updateMany({where:{administratorId:me.id},data:{expiresAt:new Date(Date.now()-1000)}});expect((await admin.get('/api/admin/pages')).status()).toBe(401);
  await admin.dispose();await editor.dispose();

@@ -45,10 +45,10 @@ test('resource links reject embedded credentials, validate related links and enf
  assert.equal(parsed.access,'Institutional access unverified.');
  assert.deepEqual(parsed.relatedLinks,[{label:'Past Papers',href:'/past-papers'}]);
  assert.deepEqual(visible(undefined),['PUBLIC']);
- assert.deepEqual(visible('EDITOR'),['PUBLIC','STAFF_ONLY']);
- assert.deepEqual(visible('ADMIN'),['PUBLIC','STAFF_ONLY','ADMIN_ONLY']);
+ assert.deepEqual(visible('CONTENT_EDITOR'),['PUBLIC','STAFF_ONLY']);
+ assert.deepEqual(visible('SUPER_ADMIN'),['PUBLIC','STAFF_ONLY','ADMIN_ONLY']);
  assert.equal(isSettingHiddenFor({...emptyResource,title:'S',visibility:'ADMIN_ONLY'},undefined),true);
- assert.equal(isSettingHiddenFor({...emptyResource,title:'S',visibility:'ADMIN_ONLY'},'ADMIN'),false);
+ assert.equal(isSettingHiddenFor({...emptyResource,title:'S',visibility:'ADMIN_ONLY'},'SUPER_ADMIN'),false);
  assert.equal(isSettingHiddenFor({...emptyResource,title:'S',visibility:'PUBLIC',hidden:true},undefined),true);
 });
 

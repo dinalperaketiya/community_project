@@ -67,6 +67,8 @@
 .flow-stem{display:block;width:2px;height:28px;background:#d6b453}
 .flow-stem.short{height:24px}
 .flow-branches{display:grid;grid-template-columns:1fr 1.15fr;gap:24px;width:100%;position:relative;padding-top:20px}
+.flow-branches.single{grid-template-columns:minmax(0,560px);justify-content:center}
+.flow-branches.single:before{display:none}
 .flow-branches:before{content:"";position:absolute;top:0;left:23%;right:23%;height:2px;background:#d6b453}
 .flow-branch{background:#fff;border:1px solid #e6e0d7;border-radius:10px;padding:20px;position:relative;min-width:0}
 .flow-branch:before{content:"";position:absolute;top:-20px;left:50%;width:2px;height:20px;background:#d6b453;transform:translateX(-50%)}
@@ -209,3 +211,26 @@ a.flow-node:hover{border-color:var(--gold);background:#fffcf4}
 .site-preview-banner {position:relative;overflow:hidden;padding:2rem;border-radius:.45rem;background:var(--maroon-dark);color:white}
 .site-preview-banner > .site-preview-banner-content {position:relative}
 .site-preview-banner .site-preview-banner-content h2 {color:inherit}
+
+/* Unified website and library-account login */
+.unified-login .login-main{padding-block:clamp(1.25rem,4vw,3rem)}
+.unified-login .unified-login-options{width:min(100%,32rem);display:grid;gap:1.35rem}
+.unified-login-options .official-logo{margin-bottom:.3rem}
+.koha-login-card{background:#faf6ec;border:1px solid #ecdfc3;border-radius:.65rem;padding:1.25rem}
+.koha-login-card h2,.website-login-section h2{font-size:1.55rem;margin:.35rem 0 .55rem}
+.koha-login-card .login-help{margin-bottom:0}
+.login-password-input{position:relative}
+.login-password-input input{width:100%;padding-right:3rem}
+.login-password-input button{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;min-width:40px;min-height:40px;margin:0;padding:0;display:grid;place-items:center;border:0;background:none;color:var(--maroon)}
+.login-password-input button:hover{color:var(--maroon-dark)}
+.login-password>label{margin-bottom:.3rem}
+.login-password{margin-bottom:.9rem}
+.koha-login-card:target{outline:2px solid var(--gold-dark);outline-offset:3px}
+.team-account{border-top:1px solid var(--border);padding-block:.8rem}
+.team-account summary{cursor:pointer;overflow-wrap:anywhere}
+.team-account summary span{color:var(--muted);font-size:.9rem}
+.team-account form{margin-top:1rem}
+.team-account fieldset{border:0;padding:0;margin:0 0 .85rem;min-width:0}
+.team-account .team-permissions{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:.3rem;padding:.6rem .75rem;border:1px solid var(--border)}
+.team-account .checkbox-label{display:flex;align-items:center;gap:.55rem}
+.team-account input[type=checkbox]{width:auto}

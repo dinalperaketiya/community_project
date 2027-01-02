@@ -1,21 +1,24 @@
 import {cookies} from "next/headers";
 import {createHash,randomBytes} from "node:crypto";
-import type {Role} from "@prisma/client";
+import {permits,type Area,type AccountAccess} from "./accounts/permissions";
 import {db} from "./db";
 export class HttpError extends Error {constructor(public status:number,message:string){super(message)}}
 export const cookieName="susl_admin_session";
 export const tokenHash=(value:string)=>createHash("sha256").update(value).digest("hex");
-export const permissions={edit:["ADMIN","PUBLISHER","EDITOR"],publish:["ADMIN","PUBLISHER"],manage:["ADMIN"]} as const;
-export type Permission=keyof typeof permissions;
 export async function currentAdmin(){
  const token=(await cookies()).get(cookieName)?.value;if(!token)return null;
  const session=await db.session.findUnique({where:{tokenHash:tokenHash(token)},include:{administrator:true}});
  if(!session||session.expiresAt<new Date()||!session.administrator.active)return null;
- const {id,name,email,role}=session.administrator;return {id,name,email,role};
+ const {id,name,email,role,permissionExclusions}=session.administrator;return {id,name,email,role,permissionExclusions};
 }
-export async function authorize(permission:Permission="edit"){
- const admin=await currentAdmin();if(!admin)throw new HttpError(401,"Please sign in.");
- if(!(permissions[permission] as readonly Role[]).includes(admin.role))throw new HttpError(403,"Your role does not allow this action.");
+export function requireAccess(admin:AccountAccess,area:Area,level:"edit"|"publish"="edit"){
+ if(!permits(admin,area,level))throw new HttpError(403,"Your account does not have access to this action.");
+}
+
+export async function authorize(area?:Area,level:"edit"|"publish"="edit"){
+ const admin=await currentAdmin();
+ if(!admin)throw new HttpError(401,"Please sign in.");
+ if(area)requireAccess(admin,area,level);
  return admin;
 }
 const loopbackHosts = new Set(["localhost","127.0.0.1","[::1]"]);
@@ -60,10 +63,20 @@ export function checkOrigin(request: Request): URL {
  throw new HttpError(403,"This form requires an approved library website address. Open the official site and try again.");
 }
 
-export async function createSession(administratorId:string,origin:URL){
- const token=randomBytes(32).toString("hex");const expiresAt=new Date(Date.now()+8*60*60*1000);
- await db.session.create({data:{tokenHash:tokenHash(token),administratorId,expiresAt}});
- (await cookies()).set(cookieName,token,{httpOnly:true,secure:origin.protocol==="https:",sameSite:"strict",path:"/",expires:expiresAt});
+export async function createSession(account:{id:string;email:string;username:string|null;passwordHash:string},origin:URL){
+ const jar=await cookies();
+ const previous=jar.get(cookieName)?.value;
+ const token=randomBytes(32).toString("hex");
+ const expiresAt=new Date(Date.now()+8*60*60*1000);
+ await db.$transaction(async tx=>{
+  // Lock the account against password resets and access changes.
+  const current=await tx.administrator.updateMany({where:{...account,active:true},data:{active:true}});
+  if(!current.count)throw new HttpError(401,"Sign-in details are incorrect.");
+  if(previous)await tx.session.deleteMany({where:{tokenHash:tokenHash(previous)}});
+  await tx.session.create({data:{tokenHash:tokenHash(token),administratorId:account.id,expiresAt}});
+  await tx.auditLog.create({data:{actorId:account.id,action:"LOGIN",entityId:account.id,detail:"Website account signed in"}});
+ });
+ jar.set(cookieName,token,{httpOnly:true,secure:origin.protocol==="https:",sameSite:"strict",path:"/",expires:expiresAt});
 }
 export function clientAddress(request:Request){return process.env.TRUST_PROXY==="true"?request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown":"shared"}
 export async function rateLimit(key:string,limit:number,windowMs=15*60*1000){

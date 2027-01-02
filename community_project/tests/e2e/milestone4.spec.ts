@@ -47,7 +47,7 @@ async function action(context:APIRequestContext,kind:string,entry:{id:string;ver
 }
 test.beforeAll(async()=>{
  const passwordHash=await hashPassword(password);
- for (const role of ["ADMIN","PUBLISHER","EDITOR"] as const) await db.administrator.create({data:{name:"Milestone 4 "+role,email:email(role),passwordHash,role}});
+ for (const role of ["SUPER_ADMIN","LIBRARIAN","CONTENT_EDITOR"] as const) await db.administrator.create({data:{name:"Milestone 4 "+role,email:email(role),passwordHash,role}});
 });
 test.afterAll(async()=>{
  if (previousSettings) {
@@ -92,11 +92,13 @@ test("all published pages, project archive and workshop dates render at mobile a
 
 test("editor and publisher roles, public draft protection, PDF publication and record deletion",async({request})=>{
  expect((await request.get("/api/admin/site/PAGE")).status()).toBe(401);
- const editor=await admin("EDITOR");
- const publisher=await admin("PUBLISHER");
- const administrator=await admin("ADMIN");
+ const editor=await admin("CONTENT_EDITOR");
+ const publisher=await admin("LIBRARIAN");
+ const administrator=await admin("SUPER_ADMIN");
  expect((await editor.get("/api/admin/site/SETTINGS")).status()).toBe(403);
- expect((await publisher.get("/api/admin/site/inbox")).status()).toBe(403);
+ expect((await editor.get("/api/admin/site/inbox")).status()).toBe(403);
+ expect((await publisher.get("/api/admin/site/SETTINGS")).status()).toBe(403);
+ expect((await publisher.get("/api/admin/site/inbox")).status()).toBe(200);
  const pageKey=id+"-page";
  const saved=await save(editor,"PAGE",pageKey,{...templates.PAGE,title:"Test library policy",navLabel:"Test library policy",blocks:[{kind:"richText",title:"Draft body",visible:true,body:"<h6>Markup is rendered as text</h6>"}]});
  expect((await request.get("/"+pageKey)).status()).toBe(404);
@@ -127,7 +129,7 @@ test("editor and publisher roles, public draft protection, PDF publication and r
 });
 
 test("article, guide and FAQ publishing and expired registration",async({request})=>{
- const publisher=await admin("PUBLISHER");
+ const publisher=await admin("LIBRARIAN");
  const article=await save(publisher,"ARTICLE",id+"-news",{...templates.ARTICLE,title:"Milestone 4 article",category:"Library news",section:"news",department:"Library",publicationDate:date,featured:true,seoTitle:"Milestone 4 SEO title"});
  expect((await request.get("/news/"+article.key)).status()).toBe(404);
  await action(publisher,"ARTICLE",article,"publish");
@@ -166,7 +168,7 @@ test("public feedback, origin validation, hidden spam field, private inbox and i
  await expect(form.getByRole("status")).toContainText("Your message was sent");
  const entry=await db.enquiry.findFirstOrThrow({where:{email:payload.email}});
  expect((await request.get("/api/admin/site/inbox/"+entry.id)).status()).toBe(401);
- await login(page.request,"ADMIN");
+ await login(page.request,"SUPER_ADMIN");
  await page.goto("/admin/site-inbox");
  await page.getByRole("button",{name:payload.subject}).click();
  await page.getByRole("combobox",{name:/^Status/}).selectOption("IN_PROGRESS");
@@ -178,7 +180,7 @@ test("public feedback, origin validation, hidden spam field, private inbox and i
 });
 
 test("published global settings update homepage content and navigation without a rebuild",async({page,request})=>{
- const administrator=await admin("ADMIN");
+ const administrator=await admin("SUPER_ADMIN");
  previousSettings=await db.siteEntry.findUniqueOrThrow({where:{kind_key:{kind:"SETTINGS",key:"website"}},select:{id:true,version:true,draftRevisionId:true,publishedRevisionId:true}});
  const result=await administrator.get("/api/admin/site/SETTINGS/"+previousSettings.id);
  const current=(await result.json()).draftRevision.data as SiteSettings;
@@ -208,7 +210,7 @@ test("published global settings update homepage content and navigation without a
 });
 
 test("dashboard opens the correct section, and the block editor previews and publishes a page",async({page,request})=>{
- await login(page.request,"ADMIN");
+ await login(page.request,"SUPER_ADMIN");
  await page.goto("/admin");
  const flow=page.getByLabel("Library website content flow");
  await expect(flow.getByRole("heading",{name:"About the Library"})).toBeVisible();
@@ -238,7 +240,7 @@ test("dashboard opens the correct section, and the block editor previews and pub
 });
 
 test("homepage highlight uploads persist, preview with blur, and can be hidden after publishing",async({page,request})=>{
- await login(page.request,"ADMIN");
+ await login(page.request,"SUPER_ADMIN");
  previousSettings=await db.siteEntry.findUniqueOrThrow({where:{kind_key:{kind:"SETTINGS",key:"website"}},select:{id:true,version:true,draftRevisionId:true,publishedRevisionId:true}});
  const settingsId=previousSettings.id;
  const imageAlt="New homepage highlight test image";

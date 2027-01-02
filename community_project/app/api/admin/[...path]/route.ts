@@ -1,12 +1,15 @@
 import {z} from "zod";
 import {revalidatePath} from "next/cache";
 import {db} from "../../../../lib/db";
-import {authorize,checkOrigin,errorResponse,HttpError,jsonBody,readBody,rateLimit} from "../../../../lib/auth";
+import {authorize,requireAccess,checkOrigin,errorResponse,HttpError,jsonBody,readBody,rateLimit} from "../../../../lib/auth";
 import {pageInput,reservedSlugs,safeUrl} from "../../../../lib/cms/schema";
 import {revisionInclude,savePage,toDocument} from "../../../../lib/cms/repository";
 import {storeMedia,mediaRoot} from "../../../../lib/media";
 import {invitationSelect,issueInvitation} from "../../../../lib/invitations/service";
 import {inviteInput} from "../../../../lib/invitations/schema";
+import {accountSelect,updateAccount} from "../../../../lib/accounts/manage";
+import {issuePasswordReset} from "../../../../lib/accounts/password-reset";
+import {elevated,permits,siteArea,type Area} from "../../../../lib/accounts/permissions";
 import {emailConfiguration} from "../../../../lib/invitations/email";
 import {unlink} from "node:fs/promises";
 import pathModule from "node:path";
@@ -15,37 +18,41 @@ export const dynamic="force-dynamic";
 type Context={params:Promise<{path:string[]}>};
 const noStore={"Cache-Control":"private, no-store"};
 const reply=(data:unknown)=>Response.json(data,{headers:noStore});
+const resourceAreas:Record<string,Area>={pages:"about",media:"media",sources:"sources",audit:"audit",users:"users",invitations:"users"};
 export async function GET(_:Request,context:Context){try{
  const user=await authorize();const [resource,id]= (await context.params).path;
  if(resource==="me")return reply(user);
+ if(resourceAreas[resource])requireAccess(user,resourceAreas[resource]);
  if(resource==="overview"){
   const [aboutPages,mediaCount,sourcesToReview,faculties,units,semesters,subjectsTotal,subjectsPublished,subjectsDraft,importsPending,papersTotal,papersPublished,resourceRows,siteRows,enquiryTotal,enquiryNew]=await Promise.all([
-   db.aboutPage.findMany({include:{draftRevision:{select:{title:true,navOrder:true}}},orderBy:{updatedAt:"desc"}}),
-   db.media.count(),
-   db.sourceRecord.count({where:{status:"REVIEW"}}),
+   permits(user,"about")?db.aboutPage.findMany({include:{draftRevision:{select:{title:true,navOrder:true}}},orderBy:{updatedAt:"desc"}}):Promise.resolve([]),
+   permits(user,"media")?db.media.count():Promise.resolve(0),
+   permits(user,"sources")?db.sourceRecord.count({where:{status:"REVIEW"}}):Promise.resolve(0),
    db.faculty.count({where:{archived:false}}),
    db.academicUnit.count({where:{archived:false}}),
    db.semester.count({where:{archived:false}}),
    db.subject.count(),
    db.subject.count({where:{status:"PUBLISHED"}}),
    db.subject.count({where:{status:"DRAFT"}}),
-   db.subjectImport.count({where:{status:"REVIEW"}}),
+   permits(user,"taxonomy")?db.subjectImport.count({where:{status:"REVIEW"}}):Promise.resolve(0),
    db.pastPaper.count({where:{archived:false}}),
    db.pastPaper.count({where:{archived:false,publishedRevisionId:{not:null}}}),
    db.resourceEntry.findMany({where:{archived:false},select:{kind:true,publishedRevisionId:true}}),
    db.siteEntry.findMany({select:{kind:true,publishedRevisionId:true,draftRevision:{select:{data:true}}}}),
-   user.role==="ADMIN"?db.enquiry.count():Promise.resolve(0),
-   user.role==="ADMIN"?db.enquiry.count({where:{status:"NEW"}}):Promise.resolve(0)
+   permits(user,"inbox")?db.enquiry.count():Promise.resolve(0),
+   permits(user,"inbox")?db.enquiry.count({where:{status:"NEW"}}):Promise.resolve(0)
   ]);
   const resources:Record<string,{total:number;published:number}>={DATABASE:{total:0,published:0},JOURNAL:{total:0,published:0},EBOOK:{total:0,published:0},COLLECTION:{total:0,published:0},GOVERNMENT:{total:0,published:0},SETTING:{total:0,published:0}};
   for(const row of resourceRows){
-   if(!resources[row.kind])continue;
+   if(!resources[row.kind]||!permits(user,row.kind==="SETTING"?"settings":"resources"))continue;
    resources[row.kind].total++;
    if(row.publishedRevisionId)resources[row.kind].published++;
   }
   const pagesByGroup:Record<string,{total:number;published:number}>={};
   const entriesByKind:Record<string,{total:number;published:number}>={FORM:{total:0,published:0},GUIDE:{total:0,published:0},EVENT:{total:0,published:0},ARTICLE:{total:0,published:0},FAQ:{total:0,published:0},SETTINGS:{total:0,published:0}};
   for(const row of siteRows){
+   const area=siteArea(row.kind,row.draftRevision?.data);
+   if(!area||!permits(user,area))continue;
    if(row.kind==="PAGE"){
     const group=typeof row.draftRevision?.data==="object"&&row.draftRevision?.data&&"group" in row.draftRevision.data?String((row.draftRevision.data as {group?:unknown}).group||""):"";
     if(!group)continue;
@@ -67,7 +74,7 @@ export async function GET(_:Request,context:Context){try{
    papers:{total:papersTotal,published:papersPublished},
    resources,
    site:{pagesByGroup,entriesByKind},
-   ...(user.role==="ADMIN"?{enquiries:{total:enquiryTotal,newCount:enquiryNew}}:{})
+   ...(permits(user,"inbox")?{enquiries:{total:enquiryTotal,newCount:enquiryNew}}:{})
   });
  }
  if(resource==="pages"){
@@ -78,15 +85,17 @@ export async function GET(_:Request,context:Context){try{
  }
  if(resource==="media")return reply(await db.media.findMany({include:{_count:{select:{usages:true,resourceUsages:true,siteUsages:true}}},orderBy:{createdAt:"desc"}}));
  if(resource==="sources")return reply(await db.sourceRecord.findMany({orderBy:{url:"asc"}}));
- if(resource==="audit"){await authorize("publish");return reply(await db.auditLog.findMany({where:user.role==="ADMIN"?{}:{action:{in:["CREATE_PAGE","SAVE_DRAFT","PUBLISH","UNPUBLISH","RESTORE","DELETE_PAGE","UPLOAD_MEDIA","EDIT_MEDIA","DELETE_MEDIA","REVIEW_SOURCE","IMPORT_PAGE","IMPORT_SOURCE_LINKS","SAVE_SITE_DRAFT","CREATE_SITE_ENTRY","PUBLISH_SITE_ENTRY","UNPUBLISH_SITE_ENTRY","RESTORE_SITE_ENTRY","DELETE_SITE_ENTRY","IMPORT_SITE_ENTRY"]}},take:200,orderBy:{createdAt:"desc"},include:{actor:{select:{name:true,email:true}}}}))}
- if(resource==="invitations"){await authorize("manage");return reply({invitations:await db.invitation.findMany({select:invitationSelect,orderBy:{createdAt:"desc"}}),email:emailConfiguration()})}
- if(resource==="users"){await authorize("manage");return reply(await db.administrator.findMany({select:{id:true,name:true,email:true,role:true,active:true,createdAt:true}}))}
+ if(resource==="audit"){return reply(await db.auditLog.findMany({where:permits(user,"users")?{}:elevated(user.role)?{action:{notIn:["CREATE_INVITATION","RESEND_INVITATION","REVOKE_INVITATION","INVITATION_EMAIL_SENT","INVITATION_EMAIL_FAILED","ACCEPT_INVITATION","BOOTSTRAP_ADMINISTRATOR","UPDATE_ADMINISTRATOR","PASSWORD_RESET_REQUESTED","PASSWORD_RESET_EMAIL_FAILED","PASSWORD_RESET_COMPLETED"]}}:{action:{in:["CREATE_PAGE","SAVE_DRAFT","PUBLISH","UNPUBLISH","RESTORE","DELETE_PAGE","UPLOAD_MEDIA","EDIT_MEDIA","DELETE_MEDIA","REVIEW_SOURCE","IMPORT_PAGE","IMPORT_SOURCE_LINKS","SAVE_SITE_DRAFT","CREATE_SITE_ENTRY","PUBLISH_SITE_ENTRY","UNPUBLISH_SITE_ENTRY","RESTORE_SITE_ENTRY","DELETE_SITE_ENTRY","IMPORT_SITE_ENTRY"]}},take:200,orderBy:{createdAt:"desc"},include:{actor:{select:{name:true,email:true}}}}))}
+ if(resource==="invitations"){return reply({invitations:await db.invitation.findMany({select:invitationSelect,orderBy:{createdAt:"desc"}}),email:emailConfiguration()})}
+ if(resource==="users"){return reply(await db.administrator.findMany({select:accountSelect,orderBy:{name:"asc"}}))}
  throw new HttpError(404,"Endpoint not found.");
  }catch(e){return errorResponse(e)}}
 async function mutate(request:Request,context:Context){try{
  checkOrigin(request);const [resource,id,action]=(await context.params).path;
- const permission=resource==="users"||resource==="invitations"?"manage":resource==="sources"||request.method==="DELETE"||resource==="media"&&id||action?"publish":"edit";
- const user=await authorize(permission);await rateLimit("mutation:"+user.id,200);
+ const user=await authorize();
+ const area=resourceAreas[resource];if(!area)throw new HttpError(404,"Endpoint not found.");
+ requireAccess(user,area,resource==="sources"||request.method==="DELETE"||resource==="media"&&id||resource==="pages"&&action?"publish":"edit");
+ await rateLimit("mutation:"+user.id,200);
  if(resource==="media"&&request.method==="POST"){
   const bytes=await readBody(request,6*1024*1024);
   const form=await new Request(request.url,{method:"POST",headers:{"content-type":request.headers.get("content-type")||""},body:bytes}).formData();
@@ -159,16 +168,17 @@ async function mutate(request:Request,context:Context){try{
   throw new HttpError(404,"Invitation action not found.");
  }
  if(resource==="users"){
-  if(!id||request.method!=="PUT")throw new HttpError(405,"New users must be invited from Access Control and choose their own password.");
-  const input=z.strictObject({role:z.enum(["ADMIN","PUBLISHER","EDITOR"]),active:z.boolean()}).parse(body);
-  if(user.id===id)throw new HttpError(422,"Ask another administrator to change your own account.");
-  await db.$transaction(async tx=>{
-   await tx.administrator.update({where:{id},data:input});
-   await tx.session.deleteMany({where:{administratorId:id}});
-   if(!input.active||input.role!=="ADMIN")await tx.invitation.updateMany({where:{invitedById:id,acceptedAt:null,revokedAt:null},data:{revokedAt:new Date()}});
-   await tx.auditLog.create({data:{actorId:user.id,action:"UPDATE_ADMINISTRATOR",entityId:id,detail:input.role+"; active="+input.active}});
-  });return reply({ok:true});
+  if(id&&action==="password-reset"&&request.method==="POST"){
+   await rateLimit("staff-reset:"+user.id,10);
+   await rateLimit("reset-recipient:"+id,4);
+   await issuePasswordReset(id,user.id);
+   return reply({ok:true});
+  }
+  if(!id||action||request.method!=="PUT")throw new HttpError(405,"Create accounts by sending an invitation through Access Control.");
+  await updateAccount(id,user.id,body);
+  return reply({ok:true});
  }
+
  throw new HttpError(404,"Endpoint not found.");
  }catch(e){return errorResponse(e)}}
 export const POST=mutate;

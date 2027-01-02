@@ -87,7 +87,7 @@ export default function TaxonomyAdmin({module:initialModule}:{module:string}){
  const editUnits=edit&&module==='subjects'?tax.units.filter(u=>u.facultyId===edit.facultyId):[];
 
  return <>
-  {showStepper&&<HierarchyStepper current={module} role="ADMIN"/>}
+  {showStepper&&<HierarchyStepper current={module} canManageTaxonomy/>}
   {(initialModule==='faculties'||initialModule==='units')&&(
    <div className="tab-bar">
     <button type="button" className={'button small '+(module==='faculties'?'primary':'secondary')} onClick={()=>setActiveTab('faculties')}>Faculties</button>

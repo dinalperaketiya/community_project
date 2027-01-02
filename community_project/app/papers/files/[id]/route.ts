@@ -4,15 +4,16 @@ import {visible,subjectPublic} from '../../../../lib/resources/service';
 import {mediaRoot} from '../../../../lib/media';
 import {readFile} from 'node:fs/promises';
 import path from 'node:path';
+import {elevated,permits} from '../../../../lib/accounts/permissions';
 export const dynamic='force-dynamic';export const runtime='nodejs';
 export async function GET(request:Request,{params}:{params:Promise<{id:string}>}){
  const {id}=await params;const user=await currentAdmin();const asset=await db.paperAsset.findUnique({where:{id}});if(!asset)return new Response('Not found',{status:404});
  const publicUse=await db.paperRevision.findFirst({where:{assetId:id,publishedOf:{is:{archived:false}},visibility:{in:visible(user?.role) as ('PUBLIC'|'STAFF_ONLY'|'ADMIN_ONLY')[]},subject:subjectPublic}});
- if(!publicUse&&user?.role!=='ADMIN'){
-  if(!user)return new Response('Not found',{status:404});
+ if(!publicUse){
+  if(!user||!permits(user,'papers'))return new Response('Not found',{status:404});
   const draftUse=await db.paperRevision.findFirst({where:{assetId:id,draftOf:{is:{archived:false}},visibility:{in:visible(user.role) as ('PUBLIC'|'STAFF_ONLY')[]}}});
   const references=await db.paperRevision.count({where:{assetId:id}});
-  if(!draftUse&&references>0)return new Response('Not found',{status:404});
+  if(!elevated(user.role)&&!draftUse&&references>0)return new Response('Not found',{status:404});
  }
  try{
   const data=await readFile(path.join(mediaRoot(),'papers',asset.filename));const attachment=new URL(request.url).searchParams.get('download')==='1';

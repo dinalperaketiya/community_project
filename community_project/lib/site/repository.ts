@@ -46,7 +46,7 @@ export async function updateSiteEntry(input: {
 }) {
  const {kind, key, id, version, actorId} = input;
  const data = schemas[kind].parse(input.data);
- if (kind === "PAGE" && (["api","admin","media","papers","account","search"].includes(key) ||
+ if (kind === "PAGE" && (["api","admin","login","media","papers","account","search"].includes(key) ||
      pages.some(page => page.slug === key && ["About","Find Resources"].includes(page.category)))) {
   throw new HttpError(422,"This address is used by an existing library page.");
  }

@@ -66,7 +66,7 @@ test("mail failure preserves the enquiry and an administrator can retry the same
 
  const adminEmail = "receipt-test-admin@example.invalid";
  const password = randomBytes(24).toString("base64url");
- const admin = await db.administrator.create({data:{email:adminEmail,name:"Receipt test administrator",passwordHash:await hashPassword(password),role:"ADMIN"}});
+ const admin = await db.administrator.create({data:{email:adminEmail,name:"Receipt test administrator",passwordHash:await hashPassword(password),role:"SUPER_ADMIN"}});
  try {
   expect((await page.request.post("/api/auth/login",{headers:{origin},data:{email:adminEmail,password}})).status()).toBe(200);
   await page.goto("/admin/site-inbox");

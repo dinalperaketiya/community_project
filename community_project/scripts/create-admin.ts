@@ -13,9 +13,9 @@ async function main(){
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(97002)`;
   if(await tx.administrator.count())throw new Error("An administrator already exists. Use the authenticated Access Control page to manage accounts.");
   await tx.invitation.updateMany({where:{bootstrap:true,acceptedAt:null,revokedAt:null},data:{revokedAt:new Date()}});
-  const user=await tx.administrator.create({data:{name:input.ADMIN_NAME,email:input.ADMIN_EMAIL,passwordHash,role:"ADMIN"}});
+  const user=await tx.administrator.create({data:{name:input.ADMIN_NAME,email:input.ADMIN_EMAIL,passwordHash,role:"SUPER_ADMIN"}});
   await tx.auditLog.create({data:{actorId:user.id,action:"BOOTSTRAP_ADMINISTRATOR",entityId:user.id,detail:"Initial administrator created using local command"}});
  });
- console.log(`Initial administrator created for ${input.ADMIN_EMAIL}. Sign in at /admin/login using the password you just chose.`);
+ console.log(`Initial administrator created for ${input.ADMIN_EMAIL}. Sign in at /login using the password you just chose.`);
 }
 main().catch(e=>{console.error(e instanceof z.ZodError?"Enter a valid email, name and a password of 14–256 characters. In a non-interactive terminal, set ADMIN_EMAIL, ADMIN_NAME and ADMIN_PASSWORD.":e.message);process.exitCode=1}).finally(()=>db.$disconnect());

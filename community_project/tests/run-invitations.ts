@@ -12,7 +12,7 @@ async function main(){
  const root=new PrismaClient();const inbox=path.resolve('.local/invitation-tests',schema);mkdirSync(inbox,{recursive:true,mode:0o700});
  const socket=createServer();const port=await new Promise<number>((resolve,reject)=>{socket.once('error',reject);socket.listen(0,'127.0.0.1',()=>{const address=socket.address();const port=typeof address==='object'&&address?address.port:0;socket.close(()=>resolve(port))})});
  const base=`http://127.0.0.1:${port}`;
- const env:NodeJS.ProcessEnv={...process.env,NODE_ENV:'production',DATABASE_URL:url.toString(),APP_ORIGIN:base,TEST_BASE_URL:base,NEXT_BUILD_DIR:'.next-production',RESEND_API_KEY:'isolated-test-key',RESEND_FROM_EMAIL:'SUSL Library <noreply@example.invalid>',RESEND_TEST_INBOX:inbox};
+ const env:NodeJS.ProcessEnv={...process.env,NODE_ENV:'production',DATABASE_URL:url.toString(),APP_ORIGIN:base,TEST_BASE_URL:base,NEXT_BUILD_DIR:'.next-production',KOHA_AUTH_MODE:'redirect',KOHA_OPAC_LOGIN_URL:'',KOHA_OPAC_RESET_URL:'',NEXT_PUBLIC_KOHA_LOGIN_URL:'',RESEND_API_KEY:'isolated-test-key',RESEND_FROM_EMAIL:'SUSL Library <noreply@example.invalid>',RESEND_TEST_INBOX:inbox};
  let server:ChildProcess|undefined;
  try{
   execFileSync('node_modules/.bin/prisma',['migrate','deploy'],{env,stdio:'pipe'});

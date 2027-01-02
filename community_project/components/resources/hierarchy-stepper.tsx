@@ -9,9 +9,9 @@ const steps=[
  {id:"past-papers",label:"Past Papers",href:"/admin/resources-past-papers",adminOnly:false}
 ];
 
-export default function HierarchyStepper({current,role}:{current:string;role:string}){
+export default function HierarchyStepper({current,canManageTaxonomy}:{current:string;canManageTaxonomy:boolean}){
  const active=current==="units"?"faculties":current;
- const visible=steps.filter(s=>!s.adminOnly||role==="ADMIN");
+ const visible=steps.filter(s=>!s.adminOnly||canManageTaxonomy);
  if(visible.length<2)return null;
  return <nav className="hierarchy-stepper" aria-label="Past paper setup flow">
   {visible.map((step,i)=>(
