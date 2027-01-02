@@ -26,6 +26,10 @@ export async function savePage(id:string|null,slug:string,version:number,doc:Pag
  function validateImages(value:unknown){if(!value||typeof value!=="object")return;for(const [key,child] of Object.entries(value)){if(["imageId","originalImageId","uploadedImageId"].includes(key)&&typeof child==="string"&&child&&!available.find(m=>m.id===child)?.mimeType.startsWith("image/"))throw new HttpError(422,"Choose an image for image fields.");if(typeof child==="object")validateImages(child)}}
  validateImages(doc.sections);
  return db.$transaction(async tx=>{
+  if(!id){
+   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${slug}, 0))`;
+   if(await tx.siteEntry.findUnique({where:{kind_key:{kind:"PAGE",key:slug}},select:{id:true}}))throw new HttpError(409,"This address is already used by a website page.");
+  }
   const page=id?await tx.aboutPage.findUnique({where:{id}}):await tx.aboutPage.create({data:{slug}});
   if(!page)throw new HttpError(404,"Page not found.");
   if(id&&page.slug!==slug)throw new HttpError(422,"A page address cannot be changed. Create a new page for a new address.");

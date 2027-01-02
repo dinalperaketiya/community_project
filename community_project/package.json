@@ -21,7 +21,9 @@
     "admin:invite": "node --import tsx scripts/invite-admin.ts",
     "test:invitations": "node --import tsx tests/run-invitations.ts",
     "resources:collect": "node --import tsx scripts/resources/collect.ts",
-    "resources:seed": "node --import tsx scripts/resources/seed.ts"
+    "resources:seed": "node --import tsx scripts/resources/seed.ts",
+    "site:import": "node --import tsx scripts/import-site.ts",
+    "site:collect": "python3 scripts/collect-site.py"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

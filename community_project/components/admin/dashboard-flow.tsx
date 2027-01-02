@@ -6,6 +6,8 @@ import {
  Database,Newspaper,BookMarked,Library,Landmark,Settings,Images,FileCheck2,History,ShieldCheck,Plus,ExternalLink
 } from "lucide-react";
 
+import {adminSections,entryIcon} from "../site/admin-menu";
+
 type OverviewData={
  aboutPages:{id:string;slug:string;title:string;published:boolean;hasDraftChanges:boolean}[];
  mediaCount:number;
@@ -150,6 +152,10 @@ export default function DashboardFlow({role}:{role:string}){
      </div>
     </div>
    </section>
+   {adminSections.filter(section=>section.group).map((section,i)=><section className="flow-branch" key={section.id}>
+    <Link href={"/admin/"+section.id} className="flow-branch-head"><span className="flow-branch-icon"><section.icon size={20}/></span><div><span className="section-kicker">SECTION {i+3}</span><h2>{section.title}</h2></div><ArrowRight size={17}/></Link>
+    <div className="flow-node-list">{section.entries.map(entry=>{const Icon=entryIcon[entry.kind];return <Link key={entry.kind} href={"/admin/"+section.id+"?view="+entry.kind} className="flow-node"><Icon size={17}/><span className="flow-node-text"><strong>{entry.label}</strong></span><ArrowRight size={15}/></Link>})}</div>
+   </section>)}
   </div>
 
   <div className="flow-tools-wrap">
@@ -167,7 +173,8 @@ export default function DashboardFlow({role}:{role:string}){
       <History size={17}/><span><strong>Audit history</strong><small>Activity log</small></span>
      </Link>
     )}
-    {isAdmin&&(
+    {isAdmin&&adminSections.filter(section=>!section.group).map(section=><Link href={"/admin/"+section.id} key={section.id} className="flow-tool-chip"><section.icon size={17}/><span><strong>{section.title}</strong></span></Link>)}
+   {isAdmin&&(
      <Link href="/admin/access-control" className="flow-tool-chip">
       <ShieldCheck size={17}/><span><strong>Access control</strong><small>Team & invites</small></span>
      </Link>

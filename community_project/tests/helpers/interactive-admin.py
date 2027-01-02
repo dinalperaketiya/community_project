@@ -38,9 +38,14 @@ try:
         raise RuntimeError('Interactive setup did not reach all expected prompts.')
     if password.encode() in captured:
         raise RuntimeError('Password input was echoed by the terminal.')
-    waited, status = os.waitpid(pid, os.WNOHANG)
-    if waited == 0:
-        raise RuntimeError('Interactive setup did not exit in time.')
+    # PTY EOF can arrive just before the operating system reports child exit.
+    while True:
+        waited, status = os.waitpid(pid, os.WNOHANG)
+        if waited:
+            break
+        if time.monotonic() >= deadline:
+            raise RuntimeError('Interactive setup did not exit in time.')
+        time.sleep(0.02)
     finished = True
     code = os.waitstatus_to_exitcode(status)
     if mismatch:

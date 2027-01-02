@@ -55,9 +55,9 @@ export async function GET(_:Request,context:Context){try{
   if(!page)throw new HttpError(404,"Page not found.");
   return reply({...page,document:page.draftRevision?toDocument(page.draftRevision):null});
  }
- if(resource==="media")return reply(await db.media.findMany({include:{_count:{select:{usages:true}}},orderBy:{createdAt:"desc"}}));
+ if(resource==="media")return reply(await db.media.findMany({include:{_count:{select:{usages:true,resourceUsages:true,siteUsages:true}}},orderBy:{createdAt:"desc"}}));
  if(resource==="sources")return reply(await db.sourceRecord.findMany({orderBy:{url:"asc"}}));
- if(resource==="audit"){await authorize("publish");return reply(await db.auditLog.findMany({where:user.role==="ADMIN"?{}:{action:{in:["CREATE_PAGE","SAVE_DRAFT","PUBLISH","UNPUBLISH","RESTORE","DELETE_PAGE","UPLOAD_MEDIA","EDIT_MEDIA","DELETE_MEDIA","REVIEW_SOURCE","IMPORT_PAGE","IMPORT_SOURCE_LINKS"]}},take:200,orderBy:{createdAt:"desc"},include:{actor:{select:{name:true,email:true}}}}))}
+ if(resource==="audit"){await authorize("publish");return reply(await db.auditLog.findMany({where:user.role==="ADMIN"?{}:{action:{in:["CREATE_PAGE","SAVE_DRAFT","PUBLISH","UNPUBLISH","RESTORE","DELETE_PAGE","UPLOAD_MEDIA","EDIT_MEDIA","DELETE_MEDIA","REVIEW_SOURCE","IMPORT_PAGE","IMPORT_SOURCE_LINKS","SAVE_SITE_DRAFT","CREATE_SITE_ENTRY","PUBLISH_SITE_ENTRY","UNPUBLISH_SITE_ENTRY","RESTORE_SITE_ENTRY","DELETE_SITE_ENTRY","IMPORT_SITE_ENTRY"]}},take:200,orderBy:{createdAt:"desc"},include:{actor:{select:{name:true,email:true}}}}))}
  if(resource==="invitations"){await authorize("manage");return reply({invitations:await db.invitation.findMany({select:invitationSelect,orderBy:{createdAt:"desc"}}),email:emailConfiguration()})}
  if(resource==="users"){await authorize("manage");return reply(await db.administrator.findMany({select:{id:true,name:true,email:true,role:true,active:true,createdAt:true}}))}
  throw new HttpError(404,"Endpoint not found.");

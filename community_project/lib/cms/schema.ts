@@ -12,7 +12,7 @@ export const sectionSchema=z.discriminatedUnion("kind",[
  z.object({...base,kind:z.literal("message"),name:short,role:short,body:text,...images}),
  z.object({...base,kind:z.literal("timeline"),events:z.array(z.object({year:short,title:short,body:text,...images})).max(100)}),
  z.object({...base,kind:z.literal("staff"),category:short,profiles:z.array(z.object({name:short.min(1),role:short,email,body:text,...images,profileUrl:safeUrl})).max(100)}),
- z.object({...base,kind:z.literal("branches"),branches:z.array(z.object({name:short.min(1),body:text,address:short,phone:short,email,...images})).max(50)}),
+ z.object({...base,kind:z.literal("branches"),branches:z.array(z.object({name:short.min(1),body:text,address:short,phone:short,email,websiteUrl:safeUrl.default(""),...images})).max(50)}),
  z.object({...base,kind:z.literal("hours"),rows:z.array(z.object({name:short.min(1),weekdays:short,saturday:short,sunday:short,note:text})).max(50),exceptions:z.array(z.object({date:z.iso.date(),title:short,hours:short})).max(200)}),
  z.object({...base,kind:z.literal("location"),address:short,body:text,phone:short,email,directionsUrl:safeUrl,...images,buildings:z.array(z.object({name:short,body:text})).max(50)}),
  z.object({...base,kind:z.literal("gallery"),items:z.array(z.object({...images,caption:short})).max(30)}),
@@ -26,7 +26,7 @@ export const documentSchema=z.object({
 export const pageInput=z.object({slug:z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80),version:z.number().int().min(0),document:documentSchema});
 export type PageDocument=z.infer<typeof documentSchema>;
 export type Section=z.infer<typeof sectionSchema>;
-export const reservedSlugs=new Set(["admin","api","media","search","account","catalogue","repository","databases","journals","ebooks","past-papers","collections","government-publications","membership","borrowing","fines","document-supply","digital-delivery","downloads","other-services","research","turnitin","publication","training","consultations","news","human-library","outreach","quality","contact","faq","feedback"]);
+export const reservedSlugs=new Set(["admin","api","media","search","account","catalogue","repository","databases","journals","ebooks","past-papers","collections","government-publications","membership","borrowing","fines","document-supply","digital-delivery","downloads","other-services","research","turnitin","publication","training","consultations","news","human-library","outreach","quality","contact","faq","feedback","orientation","activities","papers"]);
 export function mediaIds(document:PageDocument,activeOnly=false){
  const ids=new Set<string>();
  function walk(value:unknown){if(!value||typeof value!=="object")return;for(const [key,child] of Object.entries(value)){if((key==="imageId"||key==="mediaId"||!activeOnly&&(key==="originalImageId"||key==="uploadedImageId"))&&typeof child==="string"&&child)ids.add(child);else if(typeof child==="object")walk(child)}}

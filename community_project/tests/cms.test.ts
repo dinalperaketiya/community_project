@@ -38,3 +38,12 @@ test('legacy image fields preserve the current image as their original fallback'
  const doc=documentSchema.parse({...seed.pages[0].document,sections:[{kind:'text',title:'Legacy image',body:'',imageId:'original-image'}]});
  const section=doc.sections[0];assert.equal(section.kind,'text');if(section.kind==='text')assert.equal(section.originalImageId??section.imageId,'original-image');
 });
+
+test('branch libraries support optional HTTPS websiteUrl and default legacy records safely',()=>{
+ const legacy=documentSchema.parse({...seed.pages[0].document,sections:[{kind:'branches',title:'Network',branches:[{name:'Main Library',body:'',address:'',phone:'',email:'',imageId:''}]}]});
+ const s1=legacy.sections[0];assert.equal(s1.kind,'branches');if(s1.kind==='branches')assert.equal(s1.branches[0].websiteUrl,'');
+ const withUrl=documentSchema.parse({...seed.pages[0].document,sections:[{kind:'branches',title:'Network',branches:[{name:'Faculty Library',body:'',address:'',phone:'',email:'',websiteUrl:'https://www.sab.ac.lk/lib/',imageId:''}]}]});
+ const s2=withUrl.sections[0];assert.equal(s2.kind,'branches');if(s2.kind==='branches')assert.equal(s2.branches[0].websiteUrl,'https://www.sab.ac.lk/lib/');
+ assert.equal(documentSchema.safeParse({...seed.pages[0].document,sections:[{kind:'branches',title:'Network',branches:[{name:'Bad',body:'',address:'',phone:'',email:'',websiteUrl:'javascript:alert(1)',imageId:''}]}]}).success,false);
+ assert.equal(documentSchema.safeParse({...seed.pages[0].document,sections:[{kind:'branches',title:'Network',branches:[{name:'Insecure',body:'',address:'',phone:'',email:'',websiteUrl:'http://example.com',imageId:''}]}]}).success,false);
+});

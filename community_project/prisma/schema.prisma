@@ -121,6 +121,7 @@ model Media {
   createdAt      DateTime             @default(now())
   usages         MediaUsage[]
   resourceUsages ResourceMediaUsage[]
+  siteUsages     SiteMediaUsage[]
 }
 
 model MediaUsage {
@@ -363,4 +364,87 @@ model PaperRevision {
   authorId     String?
 
   @@index([subjectId, year])
+}
+
+enum SiteKind {
+  PAGE
+  FORM
+  GUIDE
+  EVENT
+  ARTICLE
+  FAQ
+  SETTINGS
+}
+
+model SiteEntry {
+  id                  String         @id @default(uuid())
+  kind                SiteKind
+  key                 String
+  version             Int            @default(1)
+  draftRevisionId     String?        @unique
+  publishedRevisionId String?        @unique
+  draftRevision       SiteRevision?  @relation("SiteDraft", fields: [draftRevisionId], references: [id], onDelete: SetNull)
+  publishedRevision   SiteRevision?  @relation("SitePublished", fields: [publishedRevisionId], references: [id], onDelete: SetNull)
+  revisions           SiteRevision[] @relation("SiteHistory")
+  updatedAt           DateTime       @updatedAt
+
+  @@unique([kind, key])
+}
+
+model SiteRevision {
+  id          String           @id @default(uuid())
+  entryId     String
+  entry       SiteEntry        @relation("SiteHistory", fields: [entryId], references: [id], onDelete: Cascade)
+  draftOf     SiteEntry?       @relation("SiteDraft")
+  publishedOf SiteEntry?       @relation("SitePublished")
+  data        Json
+  createdAt   DateTime         @default(now())
+  authorId    String?
+  mediaUsages SiteMediaUsage[]
+
+  @@index([entryId, createdAt])
+}
+
+model SiteMediaUsage {
+  mediaId    String
+  revisionId String
+  media      Media        @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+  revision   SiteRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+
+  @@id([mediaId, revisionId])
+}
+
+enum EnquiryStatus {
+  NEW
+  IN_PROGRESS
+  RESOLVED
+}
+
+model Enquiry {
+  id        String        @id @default(uuid())
+  kind      String
+  name      String
+  email     String
+  faculty   String
+  category  String
+  subject   String
+  message   String
+  status    EnquiryStatus @default(NEW)
+  version   Int           @default(1)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  notes     EnquiryNote[]
+
+  @@index([status, createdAt])
+}
+
+model EnquiryNote {
+  id        String   @id @default(uuid())
+  enquiryId String
+  enquiry   Enquiry  @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  author    String
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([enquiryId, createdAt])
 }

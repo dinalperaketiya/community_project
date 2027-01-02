@@ -8,11 +8,14 @@ import {
  BookOpen,Database,Newspaper,BookMarked,Library,Landmark,Building2,Layers,GraduationCap,Settings,FileCheck2
 } from "lucide-react";
 import type {PageDocument,Section} from "../../lib/cms/schema";
-import {Fields,FieldValue,MediaOption,label} from "./fields";
+import {Fields,FieldValue,MediaOption,label,mediaUsageCount} from "./fields";
 import AboutContent from "../about-content";
 import AccessControl from "./access-control";
 import DashboardFlow from "./dashboard-flow";
 import ResourceAdmin from "../resources/admin";
+import ContentAdmin from "../site/content-admin";
+import Inbox from "../site/inbox";
+import {adminSections} from "../site/admin-menu";
 
 type User={id:string;name:string;email:string;role:string};
 type Page={id:string;slug:string;version:number;publishedRevisionId:string|null;draftRevisionId:string|null;draftRevision:{title:string;navOrder:number}|null;publishedRevision:{title:string}|null};
@@ -58,6 +61,7 @@ export default function Dashboard({user,path}:{user:User;path:string[]}){
  const pageId=path[1];
  const canPublish=user.role!=="EDITOR";
  const isAdmin=user.role==="ADMIN";
+ const siteSection=adminSections.find(section=>section.id===tab&&(!section.adminOnly||isAdmin));
 
  const [pages,setPages]=useState<Page[]>([]);
  const [media,setMedia]=useState<MediaOption[]>([]);
@@ -93,7 +97,9 @@ export default function Dashboard({user,path}:{user:User;path:string[]}){
    {id:"resources-subjects",name:"Subjects",icon:GraduationCap},
    {id:"resources-resource-settings",name:"Resource Settings",icon:Settings}
   ]}]:[]),
+  ...adminSections.filter(section=>section.group).map(section=>({label:section.group!.toUpperCase(),items:[{id:section.id,name:section.title,icon:section.icon}]})),
   {label:"SITE TOOLS",items:[
+   ...adminSections.filter(section=>!section.group&&isAdmin).map(section=>({id:section.id,name:section.title,icon:section.icon})),
    {id:"media",name:"Media library",icon:Images},
    {id:"sources",name:"Source review",icon:FileCheck2},
    ...(canPublish?[{id:"audit",name:"Audit history",icon:History}]:[]),
@@ -135,7 +141,7 @@ export default function Dashboard({user,path}:{user:User;path:string[]}){
      <div>
       {tab!=="overview"&&<Link href={pageId?"/admin/pages":"/admin"} className="back-to-flow"><ArrowLeft size={14}/> {pageId?"Back to About pages":"Back to Dashboard"}</Link>}
       <h1>{tab==="overview"?"Dashboard":pageId?"Edit About page":title}</h1>
-      <p>{sectionDescriptions[tab]||"Keep your library information accurate and up to date."}</p>
+      <p>{siteSection?.description||sectionDescriptions[tab]||"Keep your library information accurate and up to date."}</p>
      </div>
      {tab==="pages"&&!pageId&&<Link className="button primary" href="/admin/pages/new"><Plus size={16}/> Create page</Link>}
     </div>
@@ -149,6 +155,7 @@ export default function Dashboard({user,path}:{user:User;path:string[]}){
     {tab==="audit"&&canPublish&&<Audit/>}
     {tab==="access-control"&&isAdmin&&<AccessControl run={run} notify={setSuccess} currentId={user.id} busy={busy}/>}
     {tab.startsWith("resources-")&&<ResourceAdmin key={tab} module={tab.slice(10)} role={user.role}/>}
+    {siteSection&&(tab==="site-inbox"?<Inbox/>:<ContentAdmin key={tab} section={siteSection} role={user.role} media={media} onUpload={item=>setMedia(previous=>[item,...previous.filter(file=>file.id!==item.id)])}/>)}
     {!links.some(l=>l.id===tab)&&tab!=="resources-units"&&<p>Page not found. Choose a section from the Dashboard.</p>}
    </div>
   </div>
@@ -281,7 +288,7 @@ function MediaLibrary({media,run,busy,reload,canPublish,notify}:{media:MediaOpti
    {media.map(m=>(
     <div className="admin-card media-card" key={m.id}>
      {m.mimeType.startsWith("image/")?<img alt={m.alt} src={"/media/"+m.id}/>:<div className="pdf-icon"><FileText size={40}/></div>}
-     <div><h3>{m.alt}</h3><small>{m._count?.usages||0} revision references</small><p>{m.rights}</p><button className="text-link" onClick={()=>setEditing(m)}>Edit details</button>{canPublish&&<button className="text-link danger-text" disabled={busy||!!m._count?.usages} title={m._count?.usages?"Referenced media is retained for revision history":"Delete unused media"} onClick={()=>run(async()=>{if(!confirm("Permanently delete this unused file?"))return;await api("/api/admin/media/"+m.id,"DELETE",{confirm:"DELETE"});await reload();notify("Unused media deleted.")})}>Delete</button>}</div>
+     <div><h3>{m.alt}</h3><small>{mediaUsageCount(m)} revision references</small><p>{m.rights}</p><button className="text-link" onClick={()=>setEditing(m)}>Edit details</button>{canPublish&&<button className="text-link danger-text" disabled={busy||!!mediaUsageCount(m)} title={mediaUsageCount(m)?"Referenced media is retained for revision history":"Delete unused media"} onClick={()=>run(async()=>{if(!confirm("Permanently delete this unused file?"))return;await api("/api/admin/media/"+m.id,"DELETE",{confirm:"DELETE"});await reload();notify("Unused media deleted.")})}>Delete</button>}</div>
     </div>
    ))}
   </div>

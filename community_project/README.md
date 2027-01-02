@@ -1,5 +1,7 @@
 # SUSL Library — Milestone 2
 
+[Milestone 4 implementation and verification report](docs/MILESTONE-4-IMPLEMENTATION.md) describes the additional CMS sections, source review and local import.
+
 The existing Next.js project is in this directory. The parent directory’s Angular prototype is preserved. The maroon, gold and white public site, existing page addresses, Koha GET search and repository search remain in place. Nothing writes to Koha or stores patron credentials.
 
 ## Local setup
