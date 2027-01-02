@@ -98,7 +98,7 @@ test('administrator account changes revoke sessions and audits record mutations'
  const admin=await requests.newContext({baseURL:origin});await login(admin);
  const newPassword=randomBytes(24).toString('base64url');
  const email=prefix+'-managed@example.invalid';
- const created=await admin.post('/api/admin/users',{headers:{origin},data:{name:'Managed test account',email,password:newPassword,role:'EDITOR'}});expect(created.status()).toBe(200);const {id}=await created.json();actors.push(id);
+ const created=await admin.post('/api/admin/users',{headers:{origin},data:{name:'Managed test account',email,password:newPassword,role:'EDITOR'}});expect(created.status()).toBe(405);const {id}=await db.administrator.create({data:{name:'Managed test account',email,passwordHash:await hashPassword(newPassword),role:'EDITOR'}});actors.push(id);
  const editor=await requests.newContext({baseURL:origin});expect((await editor.post('/api/auth/login',{headers:{origin},data:{email,password:newPassword}})).status()).toBe(200);
  expect((await editor.get('/api/admin/pages')).status()).toBe(200);
  expect((await admin.put('/api/admin/users/'+id,{headers:{origin},data:{role:'EDITOR',active:false}})).status()).toBe(200);

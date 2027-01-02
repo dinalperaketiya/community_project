@@ -5,7 +5,9 @@ import {authorize,checkOrigin,errorResponse,HttpError,jsonBody,readBody,rateLimi
 import {pageInput,reservedSlugs,safeUrl} from "../../../../lib/cms/schema";
 import {revisionInclude,savePage,toDocument} from "../../../../lib/cms/repository";
 import {storeMedia,mediaRoot} from "../../../../lib/media";
-import {hashPassword} from "../../../../lib/password";
+import {invitationSelect,issueInvitation} from "../../../../lib/invitations/service";
+import {inviteInput} from "../../../../lib/invitations/schema";
+import {emailConfiguration} from "../../../../lib/invitations/email";
 import {unlink} from "node:fs/promises";
 import pathModule from "node:path";
 export const runtime="nodejs";
@@ -24,13 +26,14 @@ export async function GET(_:Request,context:Context){try{
  }
  if(resource==="media")return reply(await db.media.findMany({include:{_count:{select:{usages:true}}},orderBy:{createdAt:"desc"}}));
  if(resource==="sources")return reply(await db.sourceRecord.findMany({orderBy:{url:"asc"}}));
- if(resource==="audit"){await authorize("publish");return reply(await db.auditLog.findMany({take:200,orderBy:{createdAt:"desc"},include:{actor:{select:{name:true,email:true}}}}))}
+ if(resource==="audit"){await authorize("publish");return reply(await db.auditLog.findMany({where:user.role==="ADMIN"?{}:{action:{in:["CREATE_PAGE","SAVE_DRAFT","PUBLISH","UNPUBLISH","RESTORE","DELETE_PAGE","UPLOAD_MEDIA","EDIT_MEDIA","DELETE_MEDIA","REVIEW_SOURCE","IMPORT_PAGE","IMPORT_SOURCE_LINKS"]}},take:200,orderBy:{createdAt:"desc"},include:{actor:{select:{name:true,email:true}}}}))}
+ if(resource==="invitations"){await authorize("manage");return reply({invitations:await db.invitation.findMany({select:invitationSelect,orderBy:{createdAt:"desc"}}),email:emailConfiguration()})}
  if(resource==="users"){await authorize("manage");return reply(await db.administrator.findMany({select:{id:true,name:true,email:true,role:true,active:true,createdAt:true}}))}
  throw new HttpError(404,"Endpoint not found.");
  }catch(e){return errorResponse(e)}}
 async function mutate(request:Request,context:Context){try{
  checkOrigin(request);const [resource,id,action]=(await context.params).path;
- const permission=resource==="users"?"manage":resource==="sources"||request.method==="DELETE"||resource==="media"&&id||action?"publish":"edit";
+ const permission=resource==="users"||resource==="invitations"?"manage":resource==="sources"||request.method==="DELETE"||resource==="media"&&id||action?"publish":"edit";
  const user=await authorize(permission);await rateLimit("mutation:"+user.id,200);
  if(resource==="media"&&request.method==="POST"){
   const bytes=await readBody(request,6*1024*1024);
@@ -83,18 +86,34 @@ async function mutate(request:Request,context:Context){try{
   const input=z.object({status:z.enum(["REVIEW","VERIFIED","OUTDATED","MISSING"]),findings:z.string().max(12000)}).parse(body);
   return reply(await db.$transaction(async tx=>{const source=await tx.sourceRecord.update({where:{id},data:{...input,reviewedAt:new Date(),reviewedBy:user.id}});await tx.auditLog.create({data:{actorId:user.id,action:"REVIEW_SOURCE",entityId:id,detail:input.status}});return source}));
  }
- if(resource==="users"){
-  if(!id){
-   const input=z.object({name:z.string().trim().min(1).max(120),email:z.email().transform(v=>v.toLowerCase()),password:z.string().min(14).max(256),role:z.enum(["ADMIN","PUBLISHER","EDITOR"])}).parse(body);
-   const {password,...data}=input;const passwordHash=await hashPassword(password);
-   return reply(await db.$transaction(async tx=>{const created=await tx.administrator.create({data:{...data,passwordHash},select:{id:true}});await tx.auditLog.create({data:{actorId:user.id,action:"CREATE_ADMINISTRATOR",entityId:created.id,detail:data.role}});return created}));
+ if(resource==="invitations"){
+  if(request.method!=="POST")throw new HttpError(405,"Use the invitation actions to manage invitations.");
+  if(!id){await rateLimit("invitation-send:"+user.id,10);return reply(await issueInvitation(inviteInput.parse(body),user.id))}
+  const existing=await db.invitation.findUnique({where:{id}});if(!existing)throw new HttpError(404,"Invitation not found.");
+  if(action==="resend"){
+   await rateLimit("invitation-send:"+user.id,10);
+   if(existing.acceptedAt)throw new HttpError(409,"This invitation has already been accepted.");
+   if(existing.revokedAt)throw new HttpError(409,"This invitation was revoked. Create a new invitation instead.");
+   return reply(await issueInvitation({email:existing.email,name:existing.name,role:existing.role},user.id,{resendId:id}));
   }
-  const input=z.object({role:z.enum(["ADMIN","PUBLISHER","EDITOR"]),active:z.boolean(),password:z.string().min(14).max(256).optional()}).parse(body);
+  if(action==="revoke"){
+   z.strictObject({confirm:z.literal("REVOKE")}).parse(body);
+   await db.$transaction(async tx=>{
+    const updated=await tx.invitation.updateMany({where:{id,acceptedAt:null,revokedAt:null},data:{revokedAt:new Date()}});
+    if(!updated.count)throw new HttpError(409,"This invitation is already accepted or revoked.");
+    await tx.auditLog.create({data:{actorId:user.id,action:"REVOKE_INVITATION",entityId:id,detail:existing.email}});
+   });return reply({ok:true});
+  }
+  throw new HttpError(404,"Invitation action not found.");
+ }
+ if(resource==="users"){
+  if(!id||request.method!=="PUT")throw new HttpError(405,"New users must be invited from Access Control and choose their own password.");
+  const input=z.strictObject({role:z.enum(["ADMIN","PUBLISHER","EDITOR"]),active:z.boolean()}).parse(body);
   if(user.id===id)throw new HttpError(422,"Ask another administrator to change your own account.");
-  const passwordHash=input.password?await hashPassword(input.password):undefined;
   await db.$transaction(async tx=>{
-   await tx.administrator.update({where:{id},data:{role:input.role,active:input.active,...(passwordHash?{passwordHash}:{})}});
+   await tx.administrator.update({where:{id},data:input});
    await tx.session.deleteMany({where:{administratorId:id}});
+   if(!input.active||input.role!=="ADMIN")await tx.invitation.updateMany({where:{invitedById:id,acceptedAt:null,revokedAt:null},data:{revokedAt:new Date()}});
    await tx.auditLog.create({data:{actorId:user.id,action:"UPDATE_ADMINISTRATOR",entityId:id,detail:input.role+"; active="+input.active}});
   });return reply({ok:true});
  }

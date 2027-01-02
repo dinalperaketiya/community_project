@@ -28,3 +28,13 @@ test('mutation origins require the configured origin, including login requests',
  process.env.APP_ORIGIN='http://localhost:3002';checkOrigin(new Request('http://localhost:3002/api/admin/pages',{headers:{origin:'http://localhost:3002'}}));
  for(const origin of [undefined,'https://evil.example','null'])assert.throws(()=>checkOrigin(new Request('http://localhost:3002/api/admin/pages',{headers:origin?{origin}:{}})),HttpError);
 });
+test('image alternatives persist while public media selection includes only the active image',()=>{
+ const doc=documentSchema.parse({...seed.pages[0].document,sections:[{kind:'text',title:'Image choices',body:'',imageId:'new-image',originalImageId:'old-image',uploadedImageId:'new-image'}]});
+ assert.deepEqual(new Set(mediaIds(doc)),new Set(['old-image','new-image']));assert.deepEqual(mediaIds(doc,true),['new-image']);
+ const section=doc.sections[0];assert.equal(section.kind,'text');if(section.kind==='text'){section.imageId='old-image';assert.equal(section.uploadedImageId,'new-image');assert.deepEqual(mediaIds(doc,true),['old-image'])}
+});
+
+test('legacy image fields preserve the current image as their original fallback',()=>{
+ const doc=documentSchema.parse({...seed.pages[0].document,sections:[{kind:'text',title:'Legacy image',body:'',imageId:'original-image'}]});
+ const section=doc.sections[0];assert.equal(section.kind,'text');if(section.kind==='text')assert.equal(section.originalImageId??section.imageId,'original-image');
+});

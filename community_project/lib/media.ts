@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import {validatePdf} from "./resources/pdf";
 import {mkdir,writeFile,unlink} from "node:fs/promises";
 import path from "node:path";
 import {randomUUID} from "node:crypto";
@@ -9,7 +10,7 @@ export async function storeMedia(buffer:Buffer,meta:{originalName:string;alt:str
  if(!buffer.length||buffer.length>5*1024*1024)throw new HttpError(422,"Files must be between 1 byte and 5 MB.");
  let output:Buffer;let type:string;let extension:string;
  if(mime==="application/pdf"){
-  if(buffer.subarray(0,5).toString()!=="%PDF-"||!buffer.subarray(-2048).includes(Buffer.from("%%EOF")))throw new HttpError(422,"Invalid PDF file.");
+  await validatePdf(buffer,5*1024*1024);
   output=buffer;type="application/pdf";extension="pdf";
  }else{
   if(!["image/jpeg","image/png","image/webp"].includes(mime))throw new HttpError(422,"Choose a JPEG, PNG, WebP image or PDF document.");

@@ -24,19 +24,21 @@ npm run content:import          # Creates drafts; preserves existing CMS pages
 
 For this local staging milestone, `npm run content:import -- --publish` publishes the carefully summarized source migration. This is an explicit CLI publishing action; review all source issues in the dashboard before production use. The current workspace has these staging summaries imported and published. Re-running imports never overwrites edited pages or source-review decisions.
 
-Create the first administrator with **your own** email, name and password. The password is read from an environment variable, never from a command argument or frontend code. In Bash:
+Create only the first administrator using a private email invitation. Set `RESEND_API_KEY` and `RESEND_FROM_EMAIL` in your private `.env`, using a sender authorized by your Resend account. `APP_ORIGIN` is the base address for emailed signup links; use the address recipients can access. The prepared local workspace uses `http://localhost:3002`.
 
 ```bash
 export ADMIN_EMAIL='your-approved-address@lib.sab.ac.lk'
 export ADMIN_NAME='Your name'
-read -rs -p 'Initial administrator password (14–256 characters): ' ADMIN_PASSWORD
-export ADMIN_PASSWORD
-npm run admin:create
-unset ADMIN_PASSWORD ADMIN_EMAIL ADMIN_NAME
+npm run admin:invite
+unset ADMIN_EMAIL ADMIN_NAME
 npm run dev -- --port 3002
 ```
 
-Open http://localhost:3002/admin/login. The command refuses to run once any administrator exists. Create further accounts, revoke access and reset passwords in **Administrators**. No default administrator or password is created by installation or content import. There is no public self-registration or email password-reset service.
+The recipient opens the emailed link, enters their name, chooses and confirms their own password, then signs in at `/admin/login`. No initial password is needed or emailed. The command refuses to bootstrap an administrator once any account exists. Before signup, run it again with the same email to resend the first invitation; the old link stops working.
+
+For direct first-administrator setup, run `npm run admin:create` from this directory in an interactive terminal. It asks for the email and name, then asks for a new password and confirmation with hidden entry. It saves the password hash automatically; no manual hashing, SQL or database password is needed. The command refuses to change existing accounts and revokes any pending bootstrap invitation. After success, sign in at `/admin/login` using the exact email and original password you entered.
+
+For non-interactive setup, the same command accepts `ADMIN_EMAIL`, `ADMIN_NAME` and `ADMIN_PASSWORD` environment variables. Passwords must be 14–256 characters. Never share a password in chat/email or commit it to environment files.
 
 The current workspace uses an isolated local PostgreSQL 16 cluster in `.local/postgres`, listening on port 55432, with a generated password held only in the ignored `.env`. If that local database is stopped, restart it from this directory:
 
@@ -57,18 +59,43 @@ The public top-right button is **Admin Login**. `/account` remains the separate 
 ## Roles and security
 
 - **Editor:** read the CMS, save drafts, upload media, preview and read source findings.
-- **Publisher:** editor privileges plus publish/unpublish, restore, delete pages/unused files, edit media metadata, review sources and view audit logs.
-- **Administrator:** publisher privileges plus create accounts, change other users’ roles, deactivate accounts and reset passwords. Self-demotion/deactivation is blocked.
+- **Publisher:** editor privileges plus publish/unpublish, restore, delete pages/unused files, edit media metadata, review sources and view content audit logs.
+- **Administrator:** publisher privileges plus send/revoke invitations, change other users’ roles and deactivate accounts. Self-demotion/deactivation is blocked. Only administrators can view account, sign-in and invitation audit events.
 
-Passwords use salted Node.js scrypt hashes with explicit N=32768, r=8, p=3 parameters and independent 32-byte salts. Sessions use random 256-bit tokens, hashed in PostgreSQL, with an eight-hour expiry. Cookies are HttpOnly, SameSite=Strict and Secure when `APP_ORIGIN` is HTTPS. Local HTTP on localhost is supported; use HTTPS for a deployed environment. Logout revokes the current session. Role/access/password changes revoke all sessions for that account; every request also checks the current role and active status.
+Passwords use salted Node.js scrypt hashes with explicit N=32768, r=8, p=3 parameters and independent 32-byte salts. Sessions use random 256-bit tokens, hashed in PostgreSQL, with an eight-hour expiry. Cookies are HttpOnly, SameSite=Strict and Secure when `APP_ORIGIN` is HTTPS. Local HTTP on localhost is supported; use HTTPS for a deployed environment. Logout revokes the current session. Role/access changes revoke all sessions for that account; every request also checks the current role and active status.
 
 Every admin API GET and mutation verifies the server-side session and role. Login, logout and all mutations also require an exact `Origin` match with the configured `APP_ORIGIN`. PostgreSQL rate limits apply to account sign-in attempts (5/15 minutes), client attempts (50/15 minutes), and administrative writes (200/15 minutes). With `TRUST_PROXY=false`, client limiting uses a shared bucket to prevent spoofed forwarded headers. Enable trusted proxy mode only behind a proxy that strips client-supplied forwarding headers and sets its own. Limits persist across application restarts and across processes.
 
-Audit history includes sign-in failures/successes, logout, content actions, media changes, source reviews and account changes. It contains no passwords or raw session tokens. The CMS API cannot edit or delete audits. Database operators remain responsible for access controls and backups.
+Audit history includes sign-in failures/successes, logout, content actions, media changes, source reviews account changes, invitation delivery/revocation and completed signups. It contains no passwords or raw session tokens. The CMS API cannot edit or delete audits. Database operators remain responsible for access controls and backups.
+
+## Choosing old or new images
+
+Open **About pages**, edit a page and expand its content section. Every image field now has **Use old system image** and **Use new image** choices with previews. Existing images become the old image automatically. You can choose an imported official image from the old-image list or choose a replacement already in the media library.
+
+Use **Upload a new image here** to upload directly from the editor. Enter alternative text and a permission/rights record, then select **Upload and use new image**. JPEG, PNG and WebP files up to 5 MB use the existing validated media pipeline. A successful upload selects the new image immediately; you can switch back to the old one before or after saving. Both image references are retained in each saved revision, so reloading the editor keeps both choices. **Show no image** hides it without discarding either choice.
+
+Select **Save draft**, preview, and **Publish** to change the public website. Uploading alone does not publish a file. Stored alternatives are retained for switching and revision history; public media access requires an active image/document selection on a published page. An alternative used by another published page remains available through that page.
+
+## Invitation-only access control
+
+Only administrators can open `/admin/access-control` or use its APIs. The old `/admin/users` address redirects to this page. Editors and publishers cannot invite anyone or grant themselves a role. Existing content permissions remain unchanged.
+
+1. Sign in as an administrator and open **Access control**.
+2. Enter a recipient’s email, optional name and assigned role (Editor, Publisher or Administrator), then select **Send invitation**.
+3. The email links to `/admin/signup`. Only a valid invitation unlocks the signup form; entering an uninvited email cannot create an account.
+4. The recipient confirms their own password and signs in normally. The role and email come from the invitation stored on the server. Administrators cannot assign passwords through the dashboard or account API.
+
+Invitations last 48 hours and work once. **Resend** rotates the random token and invalidates the old link. **Revoke** invalidates it immediately. Expired, revoked, previously accepted and failed-delivery invitations cannot create an account. Password mismatch, email substitution and role injection are rejected on the server. Concurrent acceptance creates at most one account.
+
+Invitation tokens are random 256-bit values; only SHA-256 hashes are stored in PostgreSQL. Tokens travel in the emailed URL fragment, are removed from browser history as the page opens, and are submitted in POST bodies rather than request URLs. Signup uses `Referrer-Policy: no-referrer`, no-store responses, origin checks and persistent rate limits. Passwords retain the existing salted scrypt hashing.
+
+The Resend API is called only by the server, using `RESEND_API_KEY` and `RESEND_FROM_EMAIL`. Keys are never returned to the browser or logged. Resend acceptance is recorded as **email sent**; final inbox delivery depends on the provider and recipient. Failed sends leave a visible failed invitation with a resend action instead of silently granting access. Provider error payloads are not exposed. No public email-preview or unrestricted signup endpoint is provided. Disabling/demoting an administrator revokes their pending invitations as well as their sessions.
+
+Resend integration follows the [send-email API](https://resend.com/docs/api-reference/emails/send-email) and [idempotency guidance](https://resend.com/docs/dashboard/emails/idempotency-keys). The integration uses the built-in server fetch API, with no additional mail SDK dependency.
 
 ## Media and source migration
 
-See [docs/CONTENT-MIGRATION.md](docs/CONTENT-MIGRATION.md) for provenance and unresolved issues. Managed media bytes live **outside `public/`**, under `MEDIA_ROOT`; records retain alternative text, original filename, size, source URL and permission notes. Public media access requires a reference from a currently published revision. Unpublished uploads and media referenced only by drafts/history require administrator authentication.
+See [docs/CONTENT-MIGRATION.md](docs/CONTENT-MIGRATION.md) for provenance and unresolved issues. Managed media bytes live **outside `public/`**, under `MEDIA_ROOT`; records retain alternative text, original filename, size, source URL and permission notes. Public media access requires an active image/document selection on a currently published revision. Unpublished uploads and media referenced only by drafts/history require administrator authentication.
 
 Uploads accept JPEG/PNG/WebP images and PDF documents, maximum 5 MB. Images are decoded, limited to 20 megapixels, resized to fit 2000×2000, stripped of embedded metadata and converted to WebP. Invalid/animated images and SVG/HTML are rejected. PDFs must have a PDF signature and end marker and are served as downloads with a restrictive sandbox policy. PDF signature checks are not malware scanning; add an institution-approved scanner if accepting documents from less trusted users. Only authorized library staff can upload. Files referenced by any historical revision are retained; unused files can be deleted with confirmation. Alternative text and rights records can be edited by publishers.
 
@@ -90,6 +117,7 @@ With the local server running and the migrated PostgreSQL database available:
 ```bash
 npm run test:bootstrap  # Fresh migration + initial administrator in a disposable schema
 npm run test:e2e
+npm run test:invitations # Isolated database + local mocked Resend; sends no real emails
 ```
 
 The browser suite creates temporary random-password test accounts, verifies roles and the full publishing/upload workflow, checks the original routes and desktop/mobile layouts, then removes its accounts/content/files. Run it against a **local test database only**; it records test actions in audit history. Set `CHROME_PATH` if Chromium is not `/opt/google/chrome/chrome`, and `TEST_BASE_URL` if the port differs (the server’s `APP_ORIGIN` must match). Screenshots are written to `.local/screenshots/`. See [TEST-RESULTS.md](TEST-RESULTS.md) for actual results.
@@ -97,3 +125,67 @@ The browser suite creates temporary random-password test accounts, verifies role
 Prisma schema and versioned SQL migrations are in `prisma/`. The `ContentSection` model uses a closed enum and discriminated Zod payload schemas for revision-owned staff profiles/categories, timeline events, branch libraries, hours/holiday exceptions, vision/mission, messages, locations/buildings, image galleries and documents. These structured entities belong to revisions so editing an item never leaks an unpublished change. `MediaUsage` provides database-enforced media references. `AboutPage` holds separate draft/published pointers; navigation and SEO belong to the revision.
 
 Optional maintenance: `npm run db:prune` removes expired sessions and old rate-limit windows. It does not remove audit logs, revisions or media.
+
+`npm run test:invitations` starts the production build on an available local port, applies migrations to a disposable PostgreSQL schema, preloads a mail mock only into that test process, exercises invitation/bootstrap/signup/access control in Chromium, then drops the schema and removes its test inbox. Run `npm run build` first. The application itself contains no test-mail bypass. Real delivery is verified only when sending an invitation to a supplied, authorized recipient.
+
+
+
+
+..........................
+node -e '
+require("@next/env").loadEnvConfig(process.cwd());
+const { PrismaClient } = require("@prisma/client");
+const { createInterface } = require("node:readline/promises");
+const { z } = require("zod");
+
+const db = new PrismaClient();
+const prompt = createInterface({ input: process.stdin, output: process.stdout });
+
+(async () => {
+  const email = z.email().parse(
+    (await prompt.question("Admin email: ")).trim().toLowerCase()
+  );
+  const name = z.string().trim().min(1).max(120).parse(
+    await prompt.question("Admin name: ")
+  );
+  const passwordHash = z.string()
+    .regex(/^scrypt:32768:8:3:[a-f0-9]{64}:[a-f0-9]{128}$/)
+    .parse((await prompt.question("Paste generated hash: ")).trim());
+
+  await db.$transaction(async tx => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(97002)`;
+
+    if (await tx.administrator.count()) {
+      throw new Error("An account already exists. Use Access Control.");
+    }
+
+    const admin = await tx.administrator.create({
+      data: { email, name, passwordHash, role: "ADMIN", active: true }
+    });
+
+    await tx.auditLog.create({
+      data: {
+        actorId: admin.id,
+        action: "BOOTSTRAP_ADMINISTRATOR",
+        entityId: admin.id,
+        detail: "Initial administrator created through terminal"
+      }
+    });
+
+    await tx.invitation.updateMany({
+      where: { bootstrap: true, acceptedAt: null, revokedAt: null },
+      data: { revokedAt: new Date() }
+    });
+  });
+
+  console.log("Administrator created successfully.");
+})()
+.catch(error => {
+  console.error(error.message);
+  process.exitCode = 1;
+})
+.finally(async () => {
+  prompt.close();
+  await db.$disconnect();
+});
+'

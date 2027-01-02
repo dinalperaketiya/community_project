@@ -28,6 +28,7 @@ export async function createSession(administratorId:string){
  await db.session.create({data:{tokenHash:tokenHash(token),administratorId,expiresAt}});
  (await cookies()).set(cookieName,token,{httpOnly:true,secure:secureCookie(),sameSite:"strict",path:"/",expires:expiresAt});
 }
+export function clientAddress(request:Request){return process.env.TRUST_PROXY==="true"?request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown":"shared"}
 export async function rateLimit(key:string,limit:number,windowMs=15*60*1000){
  const window=Math.floor(Date.now()/windowMs);const hashed=tokenHash(key)+":"+window;
  const record=await db.rateLimit.upsert({where:{key:hashed},create:{key:hashed,expiresAt:new Date((window+1)*windowMs)},update:{count:{increment:1}}});
@@ -39,7 +40,7 @@ export async function readBody(request:Request,max=500000){
  while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>max){await reader.cancel();throw new HttpError(413,"Request is too large.")}chunks.push(value)}
  return Buffer.concat(chunks);
 }
-export async function jsonBody(request:Request){try{return JSON.parse((await readBody(request)).toString())}catch(e){if(e instanceof HttpError)throw e;throw new HttpError(400,"Invalid JSON.")}}
+export async function jsonBody(request:Request,max=500000){try{return JSON.parse((await readBody(request,max)).toString())}catch(e){if(e instanceof HttpError)throw e;throw new HttpError(400,"Invalid JSON.")}}
 export function errorResponse(error:unknown){
  if(error instanceof HttpError)return Response.json({error:error.message},{status:error.status});
  if(error instanceof Error&&error.name==="ZodError")return Response.json({error:"Invalid form values.",issues:JSON.parse(error.message)},{status:422});

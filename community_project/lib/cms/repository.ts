@@ -23,7 +23,7 @@ export async function savePage(id:string|null,slug:string,version:number,doc:Pag
  const ids=mediaIds(doc);
  const available=await db.media.findMany({where:{id:{in:ids}},select:{id:true,mimeType:true}});
  if(available.length!==ids.length)throw new HttpError(422,"One or more selected media files no longer exist.");
- function validateImages(value:unknown){if(!value||typeof value!=="object")return;for(const [key,child] of Object.entries(value)){if(key==="imageId"&&typeof child==="string"&&child&&!available.find(m=>m.id===child)?.mimeType.startsWith("image/"))throw new HttpError(422,"Choose an image for image fields.");if(typeof child==="object")validateImages(child)}}
+ function validateImages(value:unknown){if(!value||typeof value!=="object")return;for(const [key,child] of Object.entries(value)){if(["imageId","originalImageId","uploadedImageId"].includes(key)&&typeof child==="string"&&child&&!available.find(m=>m.id===child)?.mimeType.startsWith("image/"))throw new HttpError(422,"Choose an image for image fields.");if(typeof child==="object")validateImages(child)}}
  validateImages(doc.sections);
  return db.$transaction(async tx=>{
   const page=id?await tx.aboutPage.findUnique({where:{id}}):await tx.aboutPage.create({data:{slug}});

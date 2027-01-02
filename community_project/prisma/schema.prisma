@@ -37,6 +37,7 @@ model Administrator {
   sessions     Session[]
   revisions    PageRevision[]
   audits       AuditLog[]
+  invitations  Invitation[]   @relation("InvitedBy")
 }
 
 model Session {
@@ -109,16 +110,17 @@ model ContentSection {
 }
 
 model Media {
-  id           String       @id @default(uuid())
-  filename     String       @unique
-  originalName String
-  mimeType     String
-  size         Int
-  alt          String
-  sourceUrl    String
-  rights       String
-  createdAt    DateTime     @default(now())
-  usages       MediaUsage[]
+  id             String               @id @default(uuid())
+  filename       String               @unique
+  originalName   String
+  mimeType       String
+  size           Int
+  alt            String
+  sourceUrl      String
+  rights         String
+  createdAt      DateTime             @default(now())
+  usages         MediaUsage[]
+  resourceUsages ResourceMediaUsage[]
 }
 
 model MediaUsage {
@@ -151,4 +153,214 @@ model AuditLog {
   createdAt DateTime       @default(now())
 
   @@index([createdAt])
+}
+
+enum InvitationDelivery {
+  PENDING
+  SENT
+  FAILED
+}
+
+model Invitation {
+  id                String             @id @default(uuid())
+  email             String             @unique
+  name              String
+  role              Role
+  tokenHash         String             @unique
+  expiresAt         DateTime
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  acceptedAt        DateTime?
+  revokedAt         DateTime?
+  sentAt            DateTime?
+  delivery          InvitationDelivery @default(PENDING)
+  deliveryError     String?
+  providerMessageId String?
+  bootstrap         Boolean            @default(false)
+  invitedById       String?
+  invitedBy         Administrator?     @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@index([expiresAt])
+}
+
+enum RecordStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ResourceKind {
+  DATABASE
+  JOURNAL
+  EBOOK
+  COLLECTION
+  GOVERNMENT
+  SETTING
+}
+
+enum PaperVisibility {
+  PUBLIC
+  STAFF_ONLY
+  ADMIN_ONLY
+}
+
+model Faculty {
+  id        String         @id @default(uuid())
+  slug      String         @unique
+  name      String
+  order     Int            @default(0)
+  archived  Boolean        @default(false)
+  units     AcademicUnit[]
+  semesters Semester[]
+  subjects  Subject[]
+}
+
+model AcademicUnit {
+  id        String    @id @default(uuid())
+  facultyId String
+  faculty   Faculty   @relation(fields: [facultyId], references: [id], onDelete: Restrict)
+  name      String
+  kind      String
+  order     Int       @default(0)
+  archived  Boolean   @default(false)
+  subjects  Subject[]
+
+  @@unique([facultyId, kind, name])
+}
+
+model Semester {
+  id        String    @id @default(uuid())
+  facultyId String
+  faculty   Faculty   @relation(fields: [facultyId], references: [id], onDelete: Restrict)
+  number    Int
+  name      String
+  order     Int       @default(0)
+  archived  Boolean   @default(false)
+  subjects  Subject[]
+
+  @@unique([facultyId, number])
+}
+
+model Subject {
+  id          String          @id @default(uuid())
+  facultyId   String
+  faculty     Faculty         @relation(fields: [facultyId], references: [id], onDelete: Restrict)
+  semesterId  String?
+  semester    Semester?       @relation(fields: [semesterId], references: [id], onDelete: Restrict)
+  unitId      String?
+  unit        AcademicUnit?   @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  code        String
+  name        String
+  identity    String          @unique
+  sourceUrls  String[]
+  reviewNotes String          @default("")
+  status      RecordStatus    @default(DRAFT)
+  order       Int             @default(0)
+  papers      PaperRevision[]
+
+  @@index([facultyId, semesterId, status])
+}
+
+model SubjectImport {
+  id          String    @id @default(uuid())
+  fingerprint String    @unique
+  batch       String
+  proposed    Json
+  sourceUrl   String
+  findings    String
+  status      String    @default("REVIEW")
+  createdAt   DateTime  @default(now())
+  reviewedAt  DateTime?
+  reviewedBy  String?
+}
+
+model ResourceCategory {
+  id       String       @id @default(uuid())
+  kind     ResourceKind
+  name     String
+  order    Int          @default(0)
+  archived Boolean      @default(false)
+
+  @@unique([kind, name])
+}
+
+model ResourceEntry {
+  id                  String             @id @default(uuid())
+  kind                ResourceKind
+  key                 String             @unique
+  version             Int                @default(1)
+  archived            Boolean            @default(false)
+  draftRevisionId     String?            @unique
+  publishedRevisionId String?            @unique
+  draftRevision       ResourceRevision?  @relation("ResourceDraft", fields: [draftRevisionId], references: [id], onDelete: SetNull)
+  publishedRevision   ResourceRevision?  @relation("ResourcePublished", fields: [publishedRevisionId], references: [id], onDelete: SetNull)
+  revisions           ResourceRevision[] @relation("ResourceHistory")
+  updatedAt           DateTime           @updatedAt
+}
+
+model ResourceRevision {
+  id          String               @id @default(uuid())
+  entryId     String
+  entry       ResourceEntry        @relation("ResourceHistory", fields: [entryId], references: [id], onDelete: Cascade)
+  draftOf     ResourceEntry?       @relation("ResourceDraft")
+  publishedOf ResourceEntry?       @relation("ResourcePublished")
+  data        Json
+  createdAt   DateTime             @default(now())
+  authorId    String?
+  mediaUsages ResourceMediaUsage[]
+}
+
+model ResourceMediaUsage {
+  mediaId    String
+  revisionId String
+  media      Media            @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+  revision   ResourceRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+
+  @@id([mediaId, revisionId])
+}
+
+model PaperAsset {
+  id           String          @id @default(uuid())
+  filename     String          @unique
+  originalName String
+  size         Int
+  checksum     String
+  rights       String
+  createdAt    DateTime        @default(now())
+  revisions    PaperRevision[]
+}
+
+model PastPaper {
+  id                  String          @id @default(uuid())
+  identity            String          @unique
+  version             Int             @default(1)
+  archived            Boolean         @default(false)
+  draftRevisionId     String?         @unique
+  publishedRevisionId String?         @unique
+  draftRevision       PaperRevision?  @relation("PaperDraft", fields: [draftRevisionId], references: [id], onDelete: SetNull)
+  publishedRevision   PaperRevision?  @relation("PaperPublished", fields: [publishedRevisionId], references: [id], onDelete: SetNull)
+  revisions           PaperRevision[] @relation("PaperHistory")
+  updatedAt           DateTime        @updatedAt
+}
+
+model PaperRevision {
+  id           String          @id @default(uuid())
+  paperId      String
+  paper        PastPaper       @relation("PaperHistory", fields: [paperId], references: [id], onDelete: Cascade)
+  draftOf      PastPaper?      @relation("PaperDraft")
+  publishedOf  PastPaper?      @relation("PaperPublished")
+  subjectId    String
+  subject      Subject         @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  assetId      String
+  asset        PaperAsset      @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  year         Int
+  academicYear String
+  examType     String
+  sitting      String
+  description  String
+  visibility   PaperVisibility @default(ADMIN_ONLY)
+  createdAt    DateTime        @default(now())
+  authorId     String?
+
+  @@index([subjectId, year])
 }
