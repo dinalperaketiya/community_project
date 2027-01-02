@@ -99,7 +99,7 @@ test('full admin past-paper workflow: subject creation, invalid/valid PDF, multi
  await page.getByLabel('Subject semester').selectOption(semester.id);
  await page.getByLabel('Subject code').fill(code);
  await page.getByLabel('Subject name').fill(subjectName);
- await page.getByLabel('Subject status').selectOption('PUBLISHED');
+ await page.getByLabel('Subject status',{exact:true}).selectOption('PUBLISHED');
  await page.getByRole('button',{name:'Save record'}).click();
  await expect(page.locator('.admin-alert.success')).toContainText('Record saved');
  const subjectRow=await db.subject.findFirstOrThrow({where:{code,name:subjectName}});
@@ -113,6 +113,7 @@ test('full admin past-paper workflow: subject creation, invalid/valid PDF, multi
  await page.getByLabel('Search paper subjects').fill(code);
  await page.getByLabel('Paper subject',{exact:true}).selectOption(subjectRow.id);
  await page.getByLabel('Paper examination year').selectOption(String(currentYear));
+ await page.getByText('Optional details (academic year & notes)').click();
  await page.getByLabel('Paper academic year').fill('2026/2027');
  await page.getByLabel('Paper examination type').selectOption('Final');
  await page.getByLabel('Paper sitting').fill('Main sitting');
@@ -351,10 +352,10 @@ test('CSV import UI approve all approves all valid rows and keeps incomplete row
  expect(await db.subject.count({where:{code:{in:[codeA,codeB,codeC]}}})).toBe(3);
 
  // 6. Bulk subject status changes (DRAFT / PUBLISHED / ARCHIVED) + incomplete publish guard
- const draftSubject=await db.subject.create({data:{facultyId:faculty.id,semesterId:null,unitId:null,code:'',name:'Incomplete Draft '+prefix,identity:faculty.id+'|?||incomplete draft '+prefix,sourceUrls:[],reviewNotes:'',status:'DRAFT',order:0}});
+ const draftSubject=await db.subject.create({data:{facultyId:faculty.id,semesterId:null,unitId:null,code:'',name:'Incomplete Draft all-'+prefix,identity:faculty.id+'|?||incomplete draft all-'+prefix,sourceUrls:[],reviewNotes:'',status:'DRAFT',order:0}});
  createdSubjects.push(draftSubject.id);
  await page.reload();
- await page.getByLabel('Filter managed records').fill(prefix);
+ await page.getByLabel('Filter managed records').fill('all-'+prefix);
  await page.getByRole('button',{name:'Select all 4'}).click();
  await page.getByLabel('Target subject status').selectOption('DRAFT');
  page.once('dialog',d=>d.accept());

@@ -3,14 +3,20 @@ import {useEffect,useState} from 'react';
 import {Plus,Save,Trash2,CheckCircle2} from 'lucide-react';
 import {resourceApi,Field,type Taxonomy} from './admin-common';
 import SubjectImports from './subject-imports';
+import HierarchyStepper from './hierarchy-stepper';
 
 type BulkStatus='DRAFT'|'PUBLISHED'|'ARCHIVED';
+
+function slugifyFaculty(name:string){
+ return name.toLowerCase().replace(/^faculty of\s+/,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,80);
+}
 
 export default function TaxonomyAdmin({module:initialModule}:{module:string}){
  const [activeTab,setActiveTab]=useState(initialModule);
  const [tax,setTax]=useState<Taxonomy>({faculties:[],units:[],semesters:[],subjects:[]});
  const [rows,setRows]=useState<Record<string,unknown>[]>([]);
  const [edit,setEdit]=useState<Record<string,unknown>|null>(null);
+ const [slugEdited,setSlugEdited]=useState(false);
  const [q,setQ]=useState('');
  const [facultyFilter,setFacultyFilter]=useState('');
  const [statusFilter,setStatusFilter]=useState('');
@@ -39,6 +45,7 @@ export default function TaxonomyAdmin({module:initialModule}:{module:string}){
 
  function fresh(){
   const facId=facultyFilter||tax.faculties[0]?.id||'';
+  setSlugEdited(false);
   if(module==='subjects')setEdit({facultyId:facId,semesterId:null,unitId:null,code:'',name:'',sourceUrls:[],reviewNotes:'',status:'DRAFT',order:0});
   else if(module==='faculties')setEdit({slug:'',name:'',order:tax.faculties.length,archived:false});
   else if(module==='units')setEdit({facultyId:facId,kind:'PROGRAMME',name:'',order:0,archived:false});
@@ -76,7 +83,11 @@ export default function TaxonomyAdmin({module:initialModule}:{module:string}){
   setNotice(`${res.updated} subject(s) updated to ${bulkStatus}${res.skipped?` (${res.skipped} incomplete or archived skipped)`:''}.`);
  }
 
+ const showStepper=['faculties','units','semesters','subjects'].includes(module);
+ const editUnits=edit&&module==='subjects'?tax.units.filter(u=>u.facultyId===edit.facultyId):[];
+
  return <>
+  {showStepper&&<HierarchyStepper current={module} role="ADMIN"/>}
   {(initialModule==='faculties'||initialModule==='units')&&(
    <div className="tab-bar">
     <button type="button" className={'button small '+(module==='faculties'?'primary':'secondary')} onClick={()=>setActiveTab('faculties')}>Faculties</button>
@@ -100,18 +111,19 @@ export default function TaxonomyAdmin({module:initialModule}:{module:string}){
      {['DRAFT','PUBLISHED','ARCHIVED'].map(s=><option key={s}>{s}</option>)}
     </select>
    )}
-   <input aria-label="Filter managed records" placeholder="Search records…" value={q} onChange={e=>{setQ(e.target.value);setSelectedIds([])}}/>
+   <input aria-label="Filter managed records" placeholder="Search…" value={q} onChange={e=>{setQ(e.target.value);setSelectedIds([])}}/>
   </div>
   {imports&&<SubjectImports taxonomy={tax} onApproved={()=>load('subjects')}/>}
   {edit&&(
    <form className="admin-card resource-editor" onSubmit={e=>{
     e.preventDefault();
     run(async()=>{
-     await resourceApi(module+(edit.id?'/'+edit.id:''),edit.id?'PUT':'POST',edit);
+     const payload=module==='faculties'&&!edit.slug?{...edit,slug:slugifyFaculty(String(edit.name||''))}:edit;
+     await resourceApi(module+(edit.id?'/'+edit.id:''),edit.id?'PUT':'POST',payload);
      setEdit(null);await load(module);setNotice('Record saved.');
     });
    }}>
-    <h2>{edit.id?'Edit':'Create'} {module==='subjects'?'subject':'record'}</h2>
+    <h2>{edit.id?'Edit':'Add'} {module==='subjects'?'subject':module==='faculties'?'faculty':module==='units'?'programme / department':module==='semesters'?'semester':'category'}</h2>
     <div className="form-grid">
      {'facultyId' in edit&&(
       <Field label="Faculty">
@@ -127,36 +139,53 @@ export default function TaxonomyAdmin({module:initialModule}:{module:string}){
       <>
        <Field label="Semester">
         <select aria-label="Subject semester" value={String(edit.semesterId||'')} onChange={e=>change('semesterId',e.target.value||null)}>
-         <option value="">Unassigned — review required</option>
+         <option value="">Unassigned</option>
          {tax.semesters.filter(s=>s.facultyId===edit.facultyId).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
        </Field>
-       <Field label="Programme / department">
-        <select aria-label="Subject programme" value={String(edit.unitId||'')} onChange={e=>change('unitId',e.target.value||null)}>
-         <option value="">Not specified</option>
-         {tax.units.filter(u=>u.facultyId===edit.facultyId).map(u=><option key={u.id} value={u.id}>{u.name} ({u.kind.toLowerCase()})</option>)}
-        </select>
-       </Field>
-       <Field label="Subject code"><input aria-label="Subject code" value={String(edit.code)} onChange={e=>change('code',e.target.value)}/></Field>
+       <Field label="Subject code"><input aria-label="Subject code" value={String(edit.code)} onChange={e=>change('code',e.target.value)} placeholder="e.g. SE1101"/></Field>
       </>
      )}
-     <Field label={module==='subjects'?'Subject name':'Name'}><input aria-label={module==='subjects'?'Subject name':'Record name'} value={String(edit.name)} required maxLength={240} onChange={e=>change('name',e.target.value)}/></Field>
-     {module==='faculties'&&<Field label="Slug"><input aria-label="Faculty slug" value={String(edit.slug)} required onChange={e=>change('slug',e.target.value)}/></Field>}
+     <Field label={module==='subjects'?'Subject name':'Name'}>
+      <input aria-label={module==='subjects'?'Subject name':'Record name'} value={String(edit.name)} required maxLength={240} onChange={e=>{
+       const next=e.target.value;
+       if(module==='faculties'&&!edit.id&&!slugEdited)setEdit({...edit,name:next,slug:slugifyFaculty(next)});
+       else change('name',next);
+      }}/>
+     </Field>
+     {module==='subjects'&&editUnits.length>0&&(
+      <Field label="Programme / department">
+       <select aria-label="Subject programme" value={String(edit.unitId||'')} onChange={e=>change('unitId',e.target.value||null)}>
+        <option value="">Not specified</option>
+        {editUnits.map(u=><option key={u.id} value={u.id}>{u.name} ({u.kind.toLowerCase()})</option>)}
+       </select>
+      </Field>
+     )}
      {module==='semesters'&&<Field label="Semester number"><input aria-label="Semester number" type="number" min={1} max={99} value={Number(edit.number)} onChange={e=>change('number',Number(e.target.value))}/></Field>}
      {module==='units'&&<Field label="Type"><select aria-label="Unit type" value={String(edit.kind)} onChange={e=>change('kind',e.target.value)}><option>PROGRAMME</option><option>DEPARTMENT</option></select></Field>}
      {module==='categories'&&<Field label="Resource directory"><select aria-label="Category directory" value={String(edit.kind)} onChange={e=>change('kind',e.target.value)}>{['DATABASE','JOURNAL','EBOOK','COLLECTION','GOVERNMENT'].map(k=><option key={k}>{k}</option>)}</select></Field>}
-     <Field label="Display order"><input aria-label="Display order" type="number" min={0} value={Number(edit.order)} onChange={e=>change('order',Number(e.target.value))}/></Field>
      {module==='subjects'?(
-      <>
-       <Field label="Status"><select aria-label="Subject status" value={String(edit.status)} onChange={e=>change('status',e.target.value)}>{['DRAFT','PUBLISHED','ARCHIVED'].map(s=><option key={s}>{s}</option>)}</select></Field>
-       <Field label="Official source URLs (one per line)"><textarea aria-label="Subject source URLs" value={(edit.sourceUrls as string[]).join('\n')} onChange={e=>change('sourceUrls',e.target.value.split('\n').map(s=>s.trim()).filter(Boolean))}/></Field>
-       <Field label="Review notes"><textarea aria-label="Subject review notes" value={String(edit.reviewNotes)} onChange={e=>change('reviewNotes',e.target.value)}/></Field>
-      </>
+      <Field label="Status"><select aria-label="Subject status" value={String(edit.status)} onChange={e=>change('status',e.target.value)}>{['DRAFT','PUBLISHED','ARCHIVED'].map(s=><option key={s}>{s}</option>)}</select></Field>
      ):(
       <label className="checkbox-label"><input type="checkbox" checked={!!edit.archived} onChange={e=>change('archived',e.target.checked)}/> Archived</label>
      )}
     </div>
-    <div className="resource-admin-tools">
+    <details className="editor-advanced">
+     <summary>More options</summary>
+     <div className="editor-advanced-body">
+      <div className="form-grid">
+       {module==='faculties'&&<Field label="Slug"><input aria-label="Faculty slug" value={String(edit.slug)} required onChange={e=>{setSlugEdited(true);change('slug',e.target.value)}}/></Field>}
+       <Field label="Display order"><input aria-label="Display order" type="number" min={0} value={Number(edit.order)} onChange={e=>change('order',Number(e.target.value))}/></Field>
+      </div>
+      {module==='subjects'&&(
+       <>
+        <Field label="Official source URLs (one per line)"><textarea aria-label="Subject source URLs" rows={2} value={(edit.sourceUrls as string[]).join('\n')} onChange={e=>change('sourceUrls',e.target.value.split('\n').map(s=>s.trim()).filter(Boolean))}/></Field>
+        <Field label="Review notes"><textarea aria-label="Subject review notes" rows={2} value={String(edit.reviewNotes)} onChange={e=>change('reviewNotes',e.target.value)}/></Field>
+       </>
+      )}
+     </div>
+    </details>
+    <div className="resource-admin-tools" style={{marginTop:'18px'}}>
      <button className="button primary small" disabled={busy}><Save size={15}/> Save record</button>
      <button className="button secondary small" type="button" onClick={()=>setEdit(null)}>Cancel</button>
      {!!edit.id&&(
@@ -202,13 +231,13 @@ export default function TaxonomyAdmin({module:initialModule}:{module:string}){
          {!!r.unitId&&<small> · {tax.units.find(u=>u.id===r.unitId)?.name}</small>}
         </td>
         <td>{String(r.status||(r.archived?'Archived':'Active'))}</td>
-        <td><button className="button secondary small" onClick={()=>setEdit(r)}>Edit</button></td>
+        <td><button className="button secondary small" onClick={()=>{setSlugEdited(true);setEdit(r)}}>Edit</button></td>
        </tr>
       ))}
      </tbody>
     </table>
    </div>
-   {!filtered.length&&<p>No records match the current filter.</p>}
+   {!filtered.length&&<p className="muted">No records match the current filter.</p>}
   </div>
  </>;
 }

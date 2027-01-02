@@ -18,6 +18,37 @@ const reply=(data:unknown)=>Response.json(data,{headers:noStore});
 export async function GET(_:Request,context:Context){try{
  const user=await authorize();const [resource,id]= (await context.params).path;
  if(resource==="me")return reply(user);
+ if(resource==="overview"){
+  const [aboutPages,mediaCount,sourcesToReview,faculties,units,semesters,subjectsTotal,subjectsPublished,subjectsDraft,importsPending,papersTotal,papersPublished,resourceRows]=await Promise.all([
+   db.aboutPage.findMany({include:{draftRevision:{select:{title:true,navOrder:true}}},orderBy:{updatedAt:"desc"}}),
+   db.media.count(),
+   db.sourceRecord.count({where:{status:"REVIEW"}}),
+   db.faculty.count({where:{archived:false}}),
+   db.academicUnit.count({where:{archived:false}}),
+   db.semester.count({where:{archived:false}}),
+   db.subject.count(),
+   db.subject.count({where:{status:"PUBLISHED"}}),
+   db.subject.count({where:{status:"DRAFT"}}),
+   db.subjectImport.count({where:{status:"REVIEW"}}),
+   db.pastPaper.count({where:{archived:false}}),
+   db.pastPaper.count({where:{archived:false,publishedRevisionId:{not:null}}}),
+   db.resourceEntry.findMany({where:{archived:false},select:{kind:true,publishedRevisionId:true}})
+  ]);
+  const resources:Record<string,{total:number;published:number}>={DATABASE:{total:0,published:0},JOURNAL:{total:0,published:0},EBOOK:{total:0,published:0},COLLECTION:{total:0,published:0},GOVERNMENT:{total:0,published:0},SETTING:{total:0,published:0}};
+  for(const row of resourceRows){
+   if(!resources[row.kind])continue;
+   resources[row.kind].total++;
+   if(row.publishedRevisionId)resources[row.kind].published++;
+  }
+  return reply({
+   aboutPages:aboutPages.map(p=>({id:p.id,slug:p.slug,title:p.draftRevision?.title||p.slug,navOrder:p.draftRevision?.navOrder??99,published:!!p.publishedRevisionId,hasDraftChanges:!!p.publishedRevisionId&&p.draftRevisionId!==p.publishedRevisionId})).sort((a,b)=>a.navOrder-b.navOrder||a.title.localeCompare(b.title)),
+   mediaCount,
+   sourcesToReview,
+   taxonomy:{faculties,units,semesters,subjectsTotal,subjectsPublished,subjectsDraft,importsPending},
+   papers:{total:papersTotal,published:papersPublished},
+   resources
+  });
+ }
  if(resource==="pages"){
   if(!id)return reply(await db.aboutPage.findMany({include:{draftRevision:true,publishedRevision:true},orderBy:{updatedAt:"desc"}}));
   const page=await db.aboutPage.findUnique({where:{id},include:{draftRevision:{include:revisionInclude},revisions:{orderBy:{createdAt:"desc"},select:{id:true,title:true,createdAt:true,author:{select:{name:true}}}}}});

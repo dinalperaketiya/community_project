@@ -1,7 +1,9 @@
 "use client";
+import Link from 'next/link';
 import {useEffect,useState} from 'react';
 import {Plus,Upload,Save,Eye,Download,Trash2,CheckCircle2} from 'lucide-react';
 import {resourceApi,Field,Status,type Taxonomy} from './admin-common';
+import HierarchyStepper from './hierarchy-stepper';
 
 type PaperData={subjectId:string;assetId:string;year:number;academicYear:string;examType:string;sitting:string;description:string;visibility:string};
 type Paper={
@@ -32,6 +34,7 @@ export default function PaperAdmin({role}:{role:string}){
  const [status,setStatus]=useState('DRAFT');
  const [assets,setAssets]=useState<{id:string;originalName:string;_count:{revisions:number}}[]>([]);
  const canPublish=role!=='EDITOR';
+ const isAdmin=role==='ADMIN';
 
  async function load(){
   const [t,p,s,a]=await Promise.all([
@@ -51,14 +54,9 @@ export default function PaperAdmin({role}:{role:string}){
   const p=await resourceApi<Paper>('papers/'+id);
   setEdit(p);
   setData({
-   subjectId:p.draftRevision.subjectId,
-   assetId:p.draftRevision.assetId,
-   year:p.draftRevision.year,
-   academicYear:p.draftRevision.academicYear,
-   examType:p.draftRevision.examType,
-   sitting:p.draftRevision.sitting,
-   description:p.draftRevision.description,
-   visibility:p.draftRevision.visibility
+   subjectId:p.draftRevision.subjectId,assetId:p.draftRevision.assetId,year:p.draftRevision.year,
+   academicYear:p.draftRevision.academicYear,examType:p.draftRevision.examType,sitting:p.draftRevision.sitting,
+   description:p.draftRevision.description,visibility:p.draftRevision.visibility
   });
   setFaculty(p.draftRevision.subject.facultyId);
   setSemester(p.draftRevision.subject.semesterId||'');
@@ -84,11 +82,9 @@ export default function PaperAdmin({role}:{role:string}){
     xhr.send(form);
    });
    change('assetId',asset.id);
-   setNotice('PDF validated and stored privately. Save and publish to make the authorized version available.');
+   setNotice('PDF validated and stored privately. Save to attach it.');
    await load();
-  }finally{
-   setProgress(null);
-  }
+  }finally{setProgress(null)}
  }
 
  async function action(name:string){
@@ -101,6 +97,7 @@ export default function PaperAdmin({role}:{role:string}){
   setNotice('Paper '+name+' completed.');
  }
 
+ const facultyUnits=tax.units.filter(u=>u.facultyId===faculty&&!u.archived);
  const matchingSubjects=tax.subjects.filter(s=>
   (s.id===data.subjectId)||(
    s.facultyId===faculty&&s.semesterId===semester&&(!unit||s.unitId===unit)&&s.status!=='ARCHIVED'&&[s.code,s.name].join(' ').toLowerCase().includes(subjectQuery.toLowerCase())
@@ -108,6 +105,10 @@ export default function PaperAdmin({role}:{role:string}){
  );
 
  return <>
+  <HierarchyStepper current="past-papers" role={role}/>
+  {!tax.subjects.length&&isAdmin&&(
+   <p className="admin-alert success">Start by adding or importing subjects first: <Link className="text-link" href="/admin/resources-subjects">Open Subjects →</Link></p>
+  )}
   {error&&<p role="alert" className="admin-alert error">{error}</p>}
   {notice&&<p role="status" className="admin-alert success">{notice}</p>}
   <div className="resource-admin-tools">
@@ -115,7 +116,7 @@ export default function PaperAdmin({role}:{role:string}){
     setEdit({id:'',version:0,archived:false,publishedRevisionId:null,draftRevisionId:null,draftRevision:{...fresh,id:'',subject:{name:'',code:'',facultyId:'',semesterId:'',unitId:null},asset:{id:'',originalName:'',size:0}}});
     setData({...fresh});setFaculty('');setSemester('');setUnit('');setSubjectQuery('');setStatus('DRAFT');setFile(null);setRights('');setPreview(false);
    }}><Plus size={15}/> Add past paper</button>
-   <input aria-label="Search managed papers" placeholder="Search subjects, years or sittings…" value={q} onChange={e=>setQ(e.target.value)}/>
+   <input aria-label="Search managed papers" placeholder="Search papers…" value={q} onChange={e=>setQ(e.target.value)}/>
   </div>
   {edit&&(
    <form className="admin-card paper-editor" onSubmit={e=>{
@@ -135,20 +136,22 @@ export default function PaperAdmin({role}:{role:string}){
        {tax.faculties.filter(f=>!f.archived).map(f=><option key={f.id} value={f.id}>{f.name}</option>)}
       </select>
      </Field>
-     <Field label="Department / degree programme">
-      <select aria-label="Paper programme" value={unit} onChange={e=>{setUnit(e.target.value);change('subjectId','')}}>
-       <option value="">All programmes / departments</option>
-       {tax.units.filter(u=>u.facultyId===faculty&&!u.archived).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}
-      </select>
-     </Field>
      <Field label="Semester">
       <select aria-label="Paper semester" required value={semester} disabled={!faculty} onChange={e=>{setSemester(e.target.value);change('subjectId','')}}>
        <option value="">Select semester</option>
        {tax.semesters.filter(s=>s.facultyId===faculty&&!s.archived).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
       </select>
      </Field>
+     {facultyUnits.length>0&&(
+      <Field label="Department / degree programme">
+       <select aria-label="Paper programme" value={unit} onChange={e=>{setUnit(e.target.value);change('subjectId','')}}>
+        <option value="">All programmes / departments</option>
+        {facultyUnits.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}
+       </select>
+      </Field>
+     )}
      <Field label="Search subject code or name">
-      <input aria-label="Search paper subjects" value={subjectQuery} onChange={e=>setSubjectQuery(e.target.value)} placeholder="Type a subject name or code…"/>
+      <input aria-label="Search paper subjects" value={subjectQuery} onChange={e=>setSubjectQuery(e.target.value)} placeholder="Type code or name…"/>
      </Field>
      <Field label={`Subject (${matchingSubjects.length} matching)`}>
       <select aria-label="Paper subject" required value={data.subjectId} onChange={e=>change('subjectId',e.target.value)}>
@@ -160,9 +163,6 @@ export default function PaperAdmin({role}:{role:string}){
       <select aria-label="Paper examination year" value={data.year} onChange={e=>change('year',Number(e.target.value))}>
        {Array.from({length:Math.max(1,new Date().getFullYear()-start+1)},(_,i)=>new Date().getFullYear()-i).map(y=><option key={y}>{y}</option>)}
       </select>
-     </Field>
-     <Field label="Academic year (optional)">
-      <input aria-label="Paper academic year" value={data.academicYear} onChange={e=>change('academicYear',e.target.value)} placeholder="e.g. 2025/2026"/>
      </Field>
      <Field label="Examination type">
       <select aria-label="Paper examination type" value={data.examType} onChange={e=>change('examType',e.target.value)}>
@@ -176,7 +176,7 @@ export default function PaperAdmin({role}:{role:string}){
       <select aria-label="Paper visibility" value={data.visibility} onChange={e=>change('visibility',e.target.value)}>
        <option value="ADMIN_ONLY">Administrators only</option>
        <option value="STAFF_ONLY">Signed-in library staff</option>
-       <option value="PUBLIC">Public — authorized for student access</option>
+       <option value="PUBLIC">Public — student access</option>
       </select>
      </Field>
      <Field label="After saving">
@@ -187,15 +187,12 @@ export default function PaperAdmin({role}:{role:string}){
      </Field>
     </div>
     {status==='PUBLISHED'&&data.visibility!=='PUBLIC'&&(
-     <p className="admin-alert error">Note: Visibility is currently “{data.visibility}”. Change Visibility to “Public — authorized for student access” if students should see this paper.</p>
+     <p className="admin-alert error">Visibility is “{data.visibility}”. Change it to “Public — student access” so students can see this paper.</p>
     )}
-    <Field label="Description (optional)">
-     <textarea aria-label="Paper description" value={data.description} onChange={e=>change('description',e.target.value)}/>
-    </Field>
     <div className="paper-upload-box">
-     <h3>{data.assetId?'Replace, preview or download PDF':'Upload PDF'}</h3>
+     <h3>{data.assetId?'PDF attached — replace or preview':'1. Upload PDF file'}</h3>
      <Field label="Past paper PDF"><input aria-label="Past paper PDF" type="file" accept="application/pdf,.pdf" onChange={e=>setFile(e.target.files?.[0]||null)} disabled={busy}/></Field>
-     <Field label="Authorization / permission record"><textarea aria-label="Paper upload permission" value={rights} onChange={e=>setRights(e.target.value)} placeholder="Record the library’s authorization to store and share this paper."/></Field>
+     <Field label="Permission record"><input aria-label="Paper upload permission" value={rights} onChange={e=>setRights(e.target.value)} placeholder="Who authorized sharing this paper?"/></Field>
      <button type="button" disabled={busy} className="button secondary small" onClick={()=>run(upload)}><Upload size={15}/> {data.assetId?'Upload replacement PDF':'Upload PDF'}</button>
      {data.assetId&&(
       <>
@@ -205,9 +202,22 @@ export default function PaperAdmin({role}:{role:string}){
      )}
      {progress!==null&&<div role="status"><progress value={progress} max={100}/><span>{progress}% uploaded · validating PDF</span></div>}
      {preview&&data.assetId&&<iframe className="admin-pdf-preview" title="Admin past paper preview" src={'/papers/files/'+data.assetId}/>}
-     <p className="muted">PDF up to 25 MB. Files stay private until saved, published and allowed by the selected visibility.</p>
+     <p className="muted">PDF up to 25 MB. Stays private until published with Public visibility.</p>
     </div>
-    <div className="resource-admin-tools">
+    <details className="editor-advanced">
+     <summary>Optional details (academic year & notes)</summary>
+     <div className="editor-advanced-body">
+      <div className="form-grid">
+       <Field label="Academic year (optional)">
+        <input aria-label="Paper academic year" value={data.academicYear} onChange={e=>change('academicYear',e.target.value)} placeholder="e.g. 2025/2026"/>
+       </Field>
+      </div>
+      <Field label="Description (optional)">
+       <textarea aria-label="Paper description" rows={2} value={data.description} onChange={e=>change('description',e.target.value)}/>
+      </Field>
+     </div>
+    </details>
+    <div className="resource-admin-tools" style={{marginTop:'18px'}}>
      <button className="button primary small" disabled={busy||!data.assetId}><Save size={15}/> Save paper</button>
      {!!edit.id&&canPublish&&<button type="button" className="button primary small" disabled={busy} onClick={()=>run(()=>action('publish'))}><CheckCircle2 size={15}/> Publish saved draft</button>}
      <button type="button" className="button secondary small" onClick={()=>setEdit(null)}>Close</button>
@@ -219,15 +229,17 @@ export default function PaperAdmin({role}:{role:string}){
       </>
      )}
     </div>
-    {edit.revisions&&(
-     <details>
-      <summary>Revision history</summary>
-      {edit.revisions.map(r=>(
-       <div key={r.id} className="revision-line">
-        <span>{new Date(r.createdAt).toLocaleString()}</span>
-        {canPublish&&<button type="button" className="text-link" onClick={()=>run(async()=>{await resourceApi('papers/'+edit.id+'/restore','POST',{version:edit.version,revisionId:r.id});await open(edit.id);setNotice('Paper revision restored as draft.')})}>Restore draft</button>}
-       </div>
-      ))}
+    {edit.revisions&&edit.revisions.length>0&&(
+     <details className="editor-advanced">
+      <summary>Revision history ({edit.revisions.length})</summary>
+      <div className="editor-advanced-body">
+       {edit.revisions.map(r=>(
+        <div key={r.id} className="revision-line">
+         <span>{new Date(r.createdAt).toLocaleString()}</span>
+         {canPublish&&<button type="button" className="text-link" onClick={()=>run(async()=>{await resourceApi('papers/'+edit.id+'/restore','POST',{version:edit.version,revisionId:r.id});await open(edit.id);setNotice('Paper revision restored as draft.')})}>Restore draft</button>}
+        </div>
+       ))}
+      </div>
      </details>
     )}
    </form>
@@ -249,11 +261,11 @@ export default function PaperAdmin({role}:{role:string}){
      </tbody>
     </table>
    </div>
-   {!rows.length&&<p>No examination papers have been uploaded. Add an authorized PDF when available.</p>}
+   {!rows.length&&<p className="muted">No examination papers uploaded yet.</p>}
   </div>
-  {canPublish&&(
+  {canPublish&&assets.some(a=>!a._count.revisions)&&(
    <details className="admin-card">
-    <summary>Unused PDF files</summary>
+    <summary>Unused PDF files ({assets.filter(a=>!a._count.revisions).length})</summary>
     <p>Referenced files are retained for draft and revision history.</p>
     {assets.filter(a=>!a._count.revisions).map(a=>(
      <div key={a.id} className="revision-line">
