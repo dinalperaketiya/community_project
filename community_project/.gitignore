@@ -4,3 +4,11 @@ out/
 .env*
 !.env.example
 *.tsbuildinfo
+
+.env
+.env.local
+.local/
+playwright-report/
+test-results/
+
+.next-production/

@@ -3,17 +3,48 @@ import Link from "next/link";
 import {useState,useEffect} from "react";
 import {usePathname} from "next/navigation";
 import {LibraryBig, ChevronDown, Menu, X, UserRound, ExternalLink, Phone, Mail, MapPin, ArrowUpRight, Clock3, Search} from "lucide-react";
-import {site,nav} from "../content/site";
-export function Header(){
+import {site as assets} from "../content/site";
+import type {NavGroup} from "../lib/site/navigation";
+import type {SiteSettings} from "../lib/site/schema";
+
+export function Header({site,navigation,showHours,showContact}:{site:Pick<SiteSettings,"universityUrl"|"staffUrl"|"logo">;navigation:NavGroup[];showHours:boolean;showContact:boolean}) {
  const [mobile,setMobile]=useState(false);
- const [open,setOpen]=useState<string|null>(null);
+ const [open,setOpen]=useState<number|null>(null);
  const path=usePathname();
  useEffect(()=>{setMobile(false);setOpen(null)},[path]);
- useEffect(()=>{const handler=(event:KeyboardEvent)=>{if(event.key==="Escape"){setOpen(null);setMobile(false)}};document.addEventListener("keydown",handler);return()=>document.removeEventListener("keydown",handler)},[]);
+ useEffect(()=>{
+  const handler=(event:KeyboardEvent)=>{if(event.key==="Escape"){setOpen(null);setMobile(false)}};
+  document.addEventListener("keydown",handler);
+  return()=>document.removeEventListener("keydown",handler);
+ },[]);
+ if(path.startsWith("/admin"))return null;
  return <header>
-  <div className="topline"><div className="wrap top-inner"><a href={site.universityUrl}><ArrowUpRight size={13}/> University website</a><div><Link href="/opening-hours"><Clock3 size={13}/> Opening hours</Link><Link href="/contact">Contact</Link><a href="http://staff.lib.sab.ac.lk/">Staff portal <ExternalLink size={12}/></a></div></div></div>
-  <div className="wrap brand-row"><Link href="/" className="brand"><img src={site.officialLogo} alt="Main Library — Sabaragamuwa University of Sri Lanka" width={330} height={100} className="official-logo"/></Link><div className="brand-actions"><Link href="/search" className="icon-link" aria-label="Search website"><Search size={21}/></Link><Link href="/account" className="account"><UserRound size={18}/> My account</Link><button type="button" className="menu-toggle" onClick={()=>setMobile(!mobile)} aria-expanded={mobile} aria-label="Toggle navigation">{mobile?<X/>:<Menu/>}</button></div></div>
-  <div className={"nav-shell "+(mobile?"mobile-open":"")}><nav className="wrap nav" aria-label="Main navigation"><Link href="/" className={path==="/"?"nav-home active":"nav-home"}>Home</Link>{nav.map(group=><div className="nav-group" key={group.label}><button className={group.items.some(([,slug])=>path==="/"+slug)?"nav-button active":"nav-button"} aria-expanded={open===group.label} aria-controls={"nav-"+group.label.replaceAll(" ","-")} onClick={()=>setOpen(open===group.label?null:group.label)}>{group.label}<ChevronDown size={14}/></button><div id={"nav-"+group.label.replaceAll(" ","-")} className={"dropdown "+(open===group.label?"shown":"")}>{group.items.map(([title,slug])=><Link href={"/"+slug} key={slug} onClick={()=>{setOpen(null);setMobile(false)}}>{title}</Link>)}</div></div>)}</nav></div>
- </header>
+  <div className="topline"><div className="wrap top-inner"><a href={site.universityUrl}><ArrowUpRight size={13}/> University website</a><div>
+   {showHours&&<Link href="/opening-hours"><Clock3 size={13}/> Opening hours</Link>}{showContact&&<Link href="/contact">Contact</Link>}
+   {site.staffUrl&&<a href={site.staffUrl}>Staff portal <ExternalLink size={12}/></a>}
+  </div></div></div>
+  <div className="wrap brand-row"><Link href="/" className="brand"><img src={site.logo.imageId?"/media/"+site.logo.imageId:assets.officialLogo} alt={site.logo.caption} width={330} height={100} className="official-logo"/></Link>
+   <div className="brand-actions"><Link href="/search" className="icon-link" aria-label="Search website"><Search size={21}/></Link><Link href="/admin/login" className="account"><UserRound size={18}/> Admin Login</Link><button type="button" className="menu-toggle" onClick={()=>setMobile(!mobile)} aria-expanded={mobile} aria-label="Toggle navigation">{mobile?<X/>:<Menu/>}</button></div>
+  </div>
+  <div className={"nav-shell "+(mobile?"mobile-open":"")}><nav className="wrap nav" aria-label="Main navigation"><Link href="/" className={path==="/"?"nav-home active":"nav-home"}>Home</Link>
+   {navigation.map((group,index)=><div className="nav-group" key={group.label}>
+    <button className={group.items.some(item=>path===item.href)?"nav-button active":"nav-button"} aria-expanded={open===index} aria-controls={"nav-"+index} onClick={()=>setOpen(open===index?null:index)}>{group.label}<ChevronDown size={14}/></button>
+    <div id={"nav-"+index} className={"dropdown "+(open===index?"shown":"")}>{group.items.map((item,i)=><Link href={item.href} key={i} onClick={()=>{setOpen(null);setMobile(false)}}>{item.label}</Link>)}</div>
+   </div>)}
+  </nav></div>
+ </header>;
 }
-export function Footer(){return <footer><div className="wrap footer-grid"><div><Link href="/" className="footer-brand"><LibraryBig/> SUSL Library</Link><p>{site.university}</p><p><MapPin size={16}/>{site.address}</p><p><Phone size={16}/><a href="tel:+94452280045">{site.phone}</a></p><p><Mail size={16}/><a href={"mailto:"+site.email}>{site.email}</a></p></div><div><h3>Explore</h3><Link href="/catalogue">Library catalogue</Link><Link href="/repository">E-Repository</Link><Link href="/databases">E-Databases</Link><Link href="/collections">Collections</Link></div><div><h3>Library information</h3><Link href="/opening-hours">Opening hours</Link><Link href="/branches">Library network</Link><Link href="/membership">Membership</Link><Link href="/staff">Staff directory</Link></div><div><h3>Get in touch</h3><Link href="/contact">Contact us</Link><Link href="/feedback">Feedback</Link><a href={site.facebook}>Facebook <ArrowUpRight size={13}/></a><a href={site.youtube}>YouTube <ArrowUpRight size={13}/></a></div></div><div className="footer-bottom"><div className="wrap"><span>© {new Date().getFullYear()} {site.university}</span><a href={site.official}>Existing library website <ArrowUpRight size={13}/></a></div></div></footer>}
+
+export function Footer({site,footer}:{site:Pick<SiteSettings,"title"|"university"|"contact"|"officialUrl"|"socials">;footer:NavGroup[]}) {
+ const path=usePathname();
+ if(path.startsWith("/admin"))return null;
+ return <footer><div className="wrap footer-grid">
+  <div><Link href="/" className="footer-brand"><LibraryBig/> {site.title}</Link><p>{site.university}</p><p><MapPin size={16}/>{site.contact.address}</p>
+   <p><Phone size={16}/><a href={"tel:"+site.contact.phone.replace(/[^+0-9]/g,"")}>{site.contact.phone}</a></p><p><Mail size={16}/><a href={"mailto:"+site.contact.email}>{site.contact.email}</a></p>
+  </div>
+  {footer.map((group,i)=><div key={i}><h3>{group.label}</h3>{group.items.map((item,j)=><Link key={j} href={item.href}>{item.label}</Link>)}
+   {i===footer.length-1&&site.socials.map((item,j)=><a key={j} href={item.href}>{item.label} <ArrowUpRight size={13}/></a>)}
+  </div>)}
+  {!footer.length&&site.socials.length>0&&<div>{site.socials.map((item,i)=><a key={i} href={item.href}>{item.label}</a>)}</div>}
+ </div><div className="footer-bottom"><div className="wrap"><span>© {new Date().getFullYear()} {site.university}</span><a href={site.officialUrl}>Existing library website <ArrowUpRight size={13}/></a></div></div></footer>;
+}
