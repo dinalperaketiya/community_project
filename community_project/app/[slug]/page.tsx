@@ -10,6 +10,7 @@ import {db} from "../../lib/db";
 import {publishedPage,publishedNavigation} from "../../lib/cms/repository";
 import {mediaIds} from "../../lib/cms/schema";
 import AboutContent from "../../components/about-content";
+import {kohaDiscovery} from "../../lib/koha";
 import {integration} from "../../lib/integrations";
 import {publicByKey,publishedSettings} from "../../lib/site/repository";
 import {PublicSitePage} from "../../components/site/public-page";
@@ -62,7 +63,7 @@ export default async function ContentPage({params}:{params:Promise<{slug:string}
  {resourceSetting?.imageId&&<img className="about-feature-image" src={"/media/"+resourceSetting.imageId} alt={p.title}/>}
  {p.sections.map(s=><section key={s.title}><h2>{s.title}</h2><p>{s.body}</p></section>)}
  {resourceSetting?.access&&<div className="resource-access">{resourceSetting.access}</div>}
- {(slug==="catalogue"||slug==="repository")&&<><SearchBox initial={slug}/><p className="muted">The search is sent to the university’s published public service. Live results and item availability remain in the existing system.</p><a className="button primary" href={slug==="catalogue"?(website.integrations.kohaCatalogue||integration.kohaCatalogue):(website.integrations.repository||integration.repository)}>Open {slug==="catalogue"?"catalogue":"repository"} <ArrowUpRight size={16}/></a></>}
+ {(slug==="catalogue"||slug==="repository")&&<><SearchBox initial={slug}/><p className="muted">The search is sent to the university’s published public service. Live results and item availability remain in the existing system.</p><a className="button primary" href={slug==="catalogue"?(kohaDiscovery().catalogue||website.integrations.kohaCatalogue||integration.kohaCatalogue):(website.integrations.repository||integration.repository)}>Open {slug==="catalogue"?"catalogue":"repository"} <ArrowUpRight size={16}/></a></>}
  {resourceSetting?.documentId&&<div className="link-list"><a href={"/media/"+resourceSetting.documentId}><FileText size={16}/> Download document <ArrowUpRight size={17}/></a></div>}
  {resourceSetting?.relatedLinks?.length?<div className="link-list">{resourceSetting.relatedLinks.map((l,i)=>l.href.startsWith("/")?<Link href={l.href} key={i}>{l.label}<ArrowRight size={17}/></Link>:<a href={l.href} target="_blank" rel="noopener noreferrer" key={i}>{l.label}<ArrowUpRight size={17}/></a>)}</div>:null}
  {p.links?.length?<div className="link-list">{p.links.map(l=><a href={l.href} key={l.href}>{l.label}<ArrowUpRight size={17}/></a>)}</div>:null}

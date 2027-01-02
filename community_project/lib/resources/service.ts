@@ -8,7 +8,7 @@ export const subjectInclude={faculty:true,semester:true,unit:true};
 export const paperInclude={subject:{include:subjectInclude},asset:{select:{id:true,originalName:true,size:true,rights:true}}};
 
 export function visible(role?:Role){
- return role==='ADMIN'?['PUBLIC','STAFF_ONLY','ADMIN_ONLY']:role?['PUBLIC','STAFF_ONLY']:['PUBLIC'];
+ return (role==='ADMIN'||role==='SUPER_ADMIN')?['PUBLIC','STAFF_ONLY','ADMIN_ONLY']:role?['PUBLIC','STAFF_ONLY']:['PUBLIC'];
 }
 
 export const subjectPublic:Prisma.SubjectWhereInput={

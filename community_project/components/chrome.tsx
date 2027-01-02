@@ -17,14 +17,14 @@ export function Header({site,navigation,showHours,showContact}:{site:Pick<SiteSe
   document.addEventListener("keydown",handler);
   return()=>document.removeEventListener("keydown",handler);
  },[]);
- if(path.startsWith("/admin"))return null;
+ if(path.startsWith("/admin")||path==="/login")return null;
  return <header>
   <div className="topline"><div className="wrap top-inner"><a href={site.universityUrl}><ArrowUpRight size={13}/> University website</a><div>
    {showHours&&<Link href="/opening-hours"><Clock3 size={13}/> Opening hours</Link>}{showContact&&<Link href="/contact">Contact</Link>}
    {site.staffUrl&&<a href={site.staffUrl}>Staff portal <ExternalLink size={12}/></a>}
   </div></div></div>
   <div className="wrap brand-row"><Link href="/" className="brand"><img src={site.logo.imageId?"/media/"+site.logo.imageId:assets.officialLogo} alt={site.logo.caption} width={330} height={100} className="official-logo"/></Link>
-   <div className="brand-actions"><Link href="/search" className="icon-link" aria-label="Search website"><Search size={21}/></Link><Link href="/admin/login" className="account"><UserRound size={18}/> Admin Login</Link><button type="button" className="menu-toggle" onClick={()=>setMobile(!mobile)} aria-expanded={mobile} aria-label="Toggle navigation">{mobile?<X/>:<Menu/>}</button></div>
+   <div className="brand-actions"><Link href="/search" className="icon-link" aria-label="Search website"><Search size={21}/></Link><Link href="/login" className="account"><UserRound size={18}/> Login</Link><button type="button" className="menu-toggle" onClick={()=>setMobile(!mobile)} aria-expanded={mobile} aria-label="Toggle navigation">{mobile?<X/>:<Menu/>}</button></div>
   </div>
   <div className={"nav-shell "+(mobile?"mobile-open":"")}><nav className="wrap nav" aria-label="Main navigation"><Link href="/" className={path==="/"?"nav-home active":"nav-home"}>Home</Link>
    {navigation.map((group,index)=><div className="nav-group" key={group.label}>
@@ -37,7 +37,7 @@ export function Header({site,navigation,showHours,showContact}:{site:Pick<SiteSe
 
 export function Footer({site,footer}:{site:Pick<SiteSettings,"title"|"university"|"contact"|"officialUrl"|"socials">;footer:NavGroup[]}) {
  const path=usePathname();
- if(path.startsWith("/admin"))return null;
+ if(path.startsWith("/admin")||path==="/login")return null;
  return <footer><div className="wrap footer-grid">
   <div><Link href="/" className="footer-brand"><LibraryBig/> {site.title}</Link><p>{site.university}</p><p><MapPin size={16}/>{site.contact.address}</p>
    <p><Phone size={16}/><a href={"tel:"+site.contact.phone.replace(/[^+0-9]/g,"")}>{site.contact.phone}</a></p><p><Mail size={16}/><a href={"mailto:"+site.contact.email}>{site.contact.email}</a></p>

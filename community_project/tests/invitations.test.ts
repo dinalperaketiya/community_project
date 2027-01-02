@@ -5,9 +5,9 @@ import {emailConfiguration,invitationMessage,sendInvitationEmail} from "../lib/i
 const token='a'.repeat(64);
 const signup={token,email:'invited@example.invalid',name:'Invited person',password:'a secure chosen password',confirmPassword:'a secure chosen password'};
 test('invitation signup binds the email and rejects client-supplied roles and mismatched passwords',()=>{
- assert.equal(inviteInput.parse({email:'INVITED@example.invalid',role:'EDITOR'}).email,'invited@example.invalid');
+ assert.equal(inviteInput.parse({email:'INVITED@example.invalid',role:'CONTENT_EDITOR'}).email,'invited@example.invalid');
  assert.equal(signupInput.safeParse(signup).success,true);
- assert.equal(signupInput.safeParse({...signup,role:'ADMIN'}).success,false);
+ assert.equal(signupInput.safeParse({...signup,role:'SUPER_ADMIN'}).success,false);
  assert.equal(signupInput.safeParse({...signup,confirmPassword:'a different password'}).success,false);
  assert.equal(signupInput.safeParse({...signup,token:''}).success,false);
  assert.equal(signupInput.safeParse({...signup,password:'short',confirmPassword:'short'}).success,false);
@@ -15,7 +15,7 @@ test('invitation signup binds the email and rejects client-supplied roles and mi
 test('invitation email escapes names and sends only a signup link, never a password',async()=>{
  const previous={key:process.env.RESEND_API_KEY,from:process.env.RESEND_FROM_EMAIL,origin:process.env.APP_ORIGIN};
  Object.assign(process.env,{RESEND_API_KEY:'unit-test-key',RESEND_FROM_EMAIL:'SUSL Library <team@example.invalid>',APP_ORIGIN:'http://localhost:3002'});
- const input={id:'test-invitation',email:signup.email,name:'<img src=x onerror=alert(1)>',role:'EDITOR',signupUrl:'http://localhost:3002/admin/signup#token='+token,expiresAt:new Date('2027-02-01T00:00:00Z'),generation:'b'.repeat(64)};
+ const input={id:'test-invitation',email:signup.email,name:'<img src=x onerror=alert(1)>',role:'CONTENT_EDITOR',signupUrl:'http://localhost:3002/admin/signup#token='+token,expiresAt:new Date('2027-02-01T00:00:00Z'),generation:'b'.repeat(64)};
  try{
   const message=invitationMessage(input);assert.ok(message.html.includes('&lt;img'));assert.ok(!message.html.includes('<img'));assert.ok(!message.text.includes(signup.password));assert.ok(message.text.includes(input.signupUrl));
   const result=await sendInvitationEmail(input,async(url,options)=>{assert.equal(url,'https://api.resend.com/emails');assert.equal(new Headers(options?.headers).get('Authorization'),'Bearer unit-test-key');assert.ok(!new Headers(options?.headers).get('Idempotency-Key')?.includes(token));return Response.json({id:'test-provider-message'})});assert.equal(result,'test-provider-message');

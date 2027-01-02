@@ -4,13 +4,15 @@ import {HttpError,tokenHash} from "../auth";
 import {hashPassword} from "../password";
 import {inviteInput,signupInput} from "./schema";
 import {emailConfiguration,sendInvitationEmail} from "./email";
+import {permits} from "../accounts/permissions";
 import type {Prisma} from "@prisma/client";
 export const invitationSelect={id:true,email:true,name:true,role:true,createdAt:true,expiresAt:true,acceptedAt:true,revokedAt:true,sentAt:true,delivery:true,deliveryError:true,bootstrap:true,invitedBy:{select:{name:true}}} satisfies Prisma.InvitationSelect;
 export const invalidInvitation=()=>new HttpError(410,"This invitation is invalid, expired, revoked or already used. Ask your administrator for a new invitation.");
 const validWhere=(hash:string)=>({tokenHash:hash,acceptedAt:null,revokedAt:null,expiresAt:{gt:new Date()},delivery:"SENT" as const});
 async function requireInviter(tx:Prisma.TransactionClient,id:string){
+ await tx.$executeRaw`SELECT pg_advisory_xact_lock(97002)`;
  const user=await tx.administrator.findUnique({where:{id}});
- if(!user?.active||user.role!=="ADMIN")throw new HttpError(403,"Only an active administrator can invite users.");
+ if(!user?.active||!permits(user,"users"))throw new HttpError(403,"Only an active super administrator can invite users.");
 }
 export async function issueInvitation(raw:unknown,actorId:string|null,options:{resendId?:string;bootstrap?:boolean}={}){
  const input=inviteInput.parse(raw);
@@ -20,7 +22,7 @@ export async function issueInvitation(raw:unknown,actorId:string|null,options:{r
   // Serialize duplicate invitations and the one-time administrator bootstrap.
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.email}))`;
   if(options.bootstrap){
-   if(actorId||input.role!=="ADMIN")throw new HttpError(403,"Invalid initial-administrator invitation.");
+   if(actorId||input.role!=="SUPER_ADMIN")throw new HttpError(403,"Invalid initial-administrator invitation.");
    await tx.$executeRaw`SELECT pg_advisory_xact_lock(97002)`;
    if(await tx.administrator.count())throw new HttpError(409,"An account already exists. Sign in as an administrator to invite other users.");
    const pending=await tx.invitation.findFirst({where:{bootstrap:true,acceptedAt:null,revokedAt:null,expiresAt:{gt:new Date()},email:{not:input.email}}});
@@ -54,10 +56,10 @@ export async function issueInvitation(raw:unknown,actorId:string|null,options:{r
  return db.invitation.findUniqueOrThrow({where:{id:invitation.id},select:invitationSelect});
 }
 export async function inspectInvitation(token:string){
- const invite=await db.invitation.findFirst({where:validWhere(tokenHash(token)),include:{invitedBy:{select:{active:true,role:true}}}});
+ const invite=await db.invitation.findFirst({where:validWhere(tokenHash(token)),include:{invitedBy:{select:{active:true,role:true,permissionExclusions:true}}}});
  if(!invite)throw invalidInvitation();
  if(invite.bootstrap){if(await db.administrator.count())throw invalidInvitation()}
- else if(!invite.invitedBy?.active||invite.invitedBy.role!=="ADMIN")throw invalidInvitation();
+ else if(!invite.invitedBy?.active||!permits(invite.invitedBy,"users"))throw invalidInvitation();
  return {email:invite.email,name:invite.name,role:invite.role,expiresAt:invite.expiresAt};
 }
 export async function acceptInvitation(raw:unknown){
@@ -65,10 +67,11 @@ export async function acceptInvitation(raw:unknown){
  const preview=await inspectInvitation(input.token);if(preview.email!==input.email)throw invalidInvitation();
  const passwordHash=await hashPassword(input.password);
  return db.$transaction(async tx=>{
-  const invite=await tx.invitation.findFirst({where:validWhere(hash),include:{invitedBy:{select:{active:true,role:true}}}});
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(97002)`;
+  const invite=await tx.invitation.findFirst({where:validWhere(hash),include:{invitedBy:{select:{active:true,role:true,permissionExclusions:true}}}});
   if(!invite||invite.email!==input.email)throw invalidInvitation();
-  if(invite.bootstrap){await tx.$executeRaw`SELECT pg_advisory_xact_lock(97002)`;if(await tx.administrator.count())throw invalidInvitation()}
-  else if(!invite.invitedBy?.active||invite.invitedBy.role!=="ADMIN")throw invalidInvitation();
+  if(invite.bootstrap){if(await tx.administrator.count())throw invalidInvitation()}
+  else if(!invite.invitedBy?.active||!permits(invite.invitedBy,"users"))throw invalidInvitation();
   const claimed=await tx.invitation.updateMany({where:{id:invite.id,...validWhere(hash)},data:{acceptedAt:new Date()}});
   if(!claimed.count)throw invalidInvitation();
   // The email and role come exclusively from the invitation, never a signup role field.

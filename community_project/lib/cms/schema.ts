@@ -26,7 +26,7 @@ export const documentSchema=z.object({
 export const pageInput=z.object({slug:z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80),version:z.number().int().min(0),document:documentSchema});
 export type PageDocument=z.infer<typeof documentSchema>;
 export type Section=z.infer<typeof sectionSchema>;
-export const reservedSlugs=new Set(["admin","api","media","search","account","catalogue","repository","databases","journals","ebooks","past-papers","collections","government-publications","membership","borrowing","fines","document-supply","digital-delivery","downloads","other-services","research","turnitin","publication","training","consultations","news","human-library","outreach","quality","contact","faq","feedback","orientation","activities","papers"]);
+export const reservedSlugs=new Set(["admin","login","api","media","search","account","catalogue","repository","databases","journals","ebooks","past-papers","collections","government-publications","membership","borrowing","fines","document-supply","digital-delivery","downloads","other-services","research","turnitin","publication","training","consultations","news","human-library","outreach","quality","contact","faq","feedback","orientation","activities","papers"]);
 export function mediaIds(document:PageDocument,activeOnly=false){
  const ids=new Set<string>();
  function walk(value:unknown){if(!value||typeof value!=="object")return;for(const [key,child] of Object.entries(value)){if((key==="imageId"||key==="mediaId"||!activeOnly&&(key==="originalImageId"||key==="uploadedImageId"))&&typeof child==="string"&&child)ids.add(child);else if(typeof child==="object")walk(child)}}

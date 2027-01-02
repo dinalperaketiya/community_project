@@ -10,7 +10,7 @@ loadEnvConfig(process.cwd());
 const origin=process.env.TEST_BASE_URL||'http://localhost:3002';
 test('upload inline, preview, persist and publish old/new image choices on desktop and mobile',async({page,request})=>{
  const suffix=randomBytes(6).toString('hex');const email='image-test-'+suffix+'@example.invalid';const password=randomBytes(24).toString('base64url');let pageId='';let newImage='';
- const user=await db.administrator.create({data:{email,name:'Image selection test',role:'ADMIN',passwordHash:await hashPassword(password)}});
+ const user=await db.administrator.create({data:{email,name:'Image selection test',role:'SUPER_ADMIN',passwordHash:await hashPassword(password)}});
  try{
   const original=await db.media.findFirstOrThrow({where:{mimeType:{startsWith:'image/'},sourceUrl:{startsWith:'https://www.sab.ac.lk/'}}});
   expect((await page.request.post('/api/auth/login',{headers:{origin},data:{email,password}})).status()).toBe(200);

@@ -4,12 +4,14 @@ import {mkdir,writeFile,unlink} from 'node:fs/promises';
 import path from 'node:path';
 import {revalidatePath} from 'next/cache';
 import {db} from '../../../../lib/db';
-import {authorize,currentAdmin,checkOrigin,errorResponse,HttpError,jsonBody,readBody,rateLimit} from '../../../../lib/auth';
+import {authorize,requireAccess,currentAdmin,checkOrigin,errorResponse,HttpError,jsonBody,readBody,rateLimit} from '../../../../lib/auth';
 import {kinds,resourceData} from '../../../../lib/resources/schema';
 import {settings,isSettingHiddenFor,subjectInclude,paperInclude,subjectPublic,visible,saveResource,savePaper,publishRecord,validateSubject,approveSubjectImport,approveImportRows} from '../../../../lib/resources/service';
 import {csvCandidates,candidateFingerprint,type SubjectCandidate} from '../../../../lib/resources/imports';
 import {validatePdf} from '../../../../lib/resources/pdf';
 import {mediaRoot} from '../../../../lib/media';
+
+import {permits} from "../../../../lib/accounts/permissions";
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -19,15 +21,21 @@ const reply=(value:unknown)=>Response.json(value,{headers:{'Cache-Control':'priv
 const publicKinds=['DATABASE','JOURNAL','EBOOK','COLLECTION','GOVERNMENT'] as const;
 const settingKeys:Record<(typeof publicKinds)[number],string>={DATABASE:'databases',JOURNAL:'journals',EBOOK:'ebooks',COLLECTION:'collections',GOVERNMENT:'government-publications'};
 
+const taxonomyAreas=['faculties','units','semesters','subjects','imports'];
+
 export async function GET(request:Request,context:Context){
  try{
   const parts=(await context.params).path;
   const admin=parts[0]==='admin';
   const [resource,id]=admin?parts.slice(1):parts;
   const query=new URL(request.url).searchParams;
-  const user=admin
-   ?await authorize(['faculties','units','semesters','subjects','imports','categories'].includes(resource)?'manage':'edit')
-   :await currentAdmin();
+  const user=admin?await authorize():await currentAdmin();
+  if(admin&&user){
+   if(taxonomyAreas.includes(resource))requireAccess(user,'taxonomy');
+   if(resource==='categories'&&!permits(user,'resources'))requireAccess(user,'settings');
+   if(resource==='papers'||resource==='assets')requireAccess(user,'papers');
+   if(resource==='taxonomy'&&!permits(user,'papers'))requireAccess(user,'taxonomy');
+  }
 
   if(resource==='taxonomy'){
    return reply({
@@ -95,11 +103,11 @@ export async function GET(request:Request,context:Context){
     if(id){
      const entry=await db.resourceEntry.findUnique({where:{id},include:{draftRevision:true,publishedRevision:true,revisions:{orderBy:{createdAt:'desc'}}}});
      if(!entry)throw new HttpError(404,'Resource not found.');
-     if(entry.kind==='SETTING')await authorize('manage');
+     requireAccess(user!,entry.kind==='SETTING'?'settings':'resources');
      return reply(entry);
     }
     const kindParam=query.get('kind')?z.enum(kinds).parse(query.get('kind')):undefined;
-    if(kindParam==='SETTING')await authorize('manage');
+    requireAccess(user!,kindParam==='SETTING'?'settings':'resources');
     return reply(await db.resourceEntry.findMany({where:kindParam?{kind:kindParam}:{kind:{not:'SETTING'}},include:{draftRevision:true,publishedRevision:true},orderBy:{updatedAt:'desc'}}));
    }
    const kind=z.enum(publicKinds).parse(query.get('kind'));
@@ -132,8 +140,11 @@ async function mutate(request:Request,context:Context){
   if(parts[0]!=='admin')throw new HttpError(404,'Endpoint not found.');
   checkOrigin(request);
   const [resource,id,action]=parts.slice(1);
-  const taxonomy=['faculties','units','semesters','subjects','imports','categories'].includes(resource);
-  const user=await authorize(taxonomy?'manage':action||request.method==='DELETE'?'publish':'edit');
+  const user=await authorize();
+  const level=action||request.method==='DELETE'?'publish':'edit';
+  if(taxonomyAreas.includes(resource))requireAccess(user,'taxonomy');
+  if(resource==='categories')requireAccess(user,'settings');
+  if(resource==='papers'||resource==='assets')requireAccess(user,'papers',level);
   await rateLimit('resources-mutation:'+user.id,300);
 
   if(resource==='assets'&&request.method==='POST'){
@@ -164,13 +175,17 @@ async function mutate(request:Request,context:Context){
   if(resource==='entries'||resource==='papers'){
    if(action||request.method==='DELETE'){
     if(!id)throw new HttpError(404,'Record not found.');
-    if(resource==='entries'&&(await db.resourceEntry.findUnique({where:{id}}))?.kind==='SETTING')await authorize('manage');
+    if(resource==='entries'){
+     const entry=await db.resourceEntry.findUnique({where:{id},select:{kind:true}});
+     if(!entry)throw new HttpError(404,'Resource not found.');
+     requireAccess(user,entry.kind==='SETTING'?'settings':'resources',level);
+    }
     const input=z.object({version:z.number().int(),confirm:z.string().optional(),revisionId:z.string().optional()}).parse(body);
     const result=await publishRecord(resource,id,request.method==='DELETE'?'delete':action,input.version,user.id,input.confirm,input.revisionId);
     revalidatePath('/','layout');
     return reply(result);
    }
-   if(resource==='entries'&&body.kind==='SETTING')await authorize('manage');
+   if(resource==='entries')requireAccess(user,body.kind==='SETTING'?'settings':'resources');
    const version=z.number().int().parse(body.version);
    const saved=resource==='entries'
     ?await saveResource(id||null,z.enum(kinds).parse(body.kind),z.string().trim().min(1).max(240).parse(body.key),version,body.document,user.id)

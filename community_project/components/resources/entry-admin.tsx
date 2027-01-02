@@ -14,7 +14,9 @@ function slugifyKey(kind:string,title:string){
  return base?`${kind.toLowerCase()}:${base}`:'';
 }
 
-export default function EntryAdmin({kind,role}:{kind:string;role:string}){
+import {permits,type AccountAccess} from "../../lib/accounts/permissions";
+
+export default function EntryAdmin({kind,access}:{kind:string;access:AccountAccess}){
  const [rows,setRows]=useState<Entry[]>([]);
  const [edit,setEdit]=useState<Entry|null>(null);
  const [data,setData]=useState<ResourceData>({...emptyResource});
@@ -30,8 +32,8 @@ export default function EntryAdmin({kind,role}:{kind:string;role:string}){
  const [docFile,setDocFile]=useState<File|null>(null);
  const [docAlt,setDocAlt]=useState('');
  const [docRights,setDocRights]=useState('');
- const canPublish=role!=='EDITOR';
- const isAdmin=role==='ADMIN';
+ const canPublish=permits(access,kind==='SETTING'?'settings':'resources','publish');
+ const isAdmin=permits(access,'settings');
 
  async function load(){
   const [r,m,c]=await Promise.all([

@@ -1,20 +1,30 @@
 import {z} from "zod";
+import {randomBytes} from "node:crypto";
 import {db} from "../../../../lib/db";
 import {checkOrigin,createSession,errorResponse,HttpError,jsonBody,rateLimit,clientAddress} from "../../../../lib/auth";
 import {verifyPassword,hashPassword} from "../../../../lib/password";
-import {randomBytes} from "node:crypto";
+import {accountLookup,identifier,accountEmail} from "../../../../lib/accounts/credentials";
+
 export const runtime="nodejs";
-// Use the same password work for an unknown account to avoid a timing shortcut.
 const dummy=hashPassword(randomBytes(32).toString("hex"));
-export async function POST(request:Request){try{
- const origin=checkOrigin(request);
- const {email,password}=z.object({email:z.email().max(254).transform(v=>v.toLowerCase()),password:z.string().min(1).max(256)}).parse(await jsonBody(request));
- const ip=clientAddress(request);
- await rateLimit("login-client:"+ip,50);await rateLimit("login-account:"+email,5);
- const user=await db.administrator.findUnique({where:{email}});
- const valid=await verifyPassword(password,user?.passwordHash||await dummy);
- if(!user||!user.active||!valid){await db.auditLog.create({data:{action:"LOGIN_FAILED",entityId:"authentication",detail:"Invalid credentials"}});throw new HttpError(401,"Email or password is incorrect.")}
- await createSession(user.id,origin);
- await db.auditLog.create({data:{actorId:user.id,action:"LOGIN",entityId:user.id,detail:"Administrator signed in"}});
- return Response.json({ok:true});
- }catch(e){return errorResponse(e)}}
+const password=z.string().min(1).max(256);
+const input=z.union([
+ z.strictObject({identifier,password}),
+ z.strictObject({email:accountEmail,password}).transform(({email,password})=>({identifier:email,password})),
+]);
+export async function POST(request:Request){
+ try{
+  const origin=checkOrigin(request);
+  const {identifier:login,password}=input.parse(await jsonBody(request,4096));
+  await rateLimit("login-client:"+clientAddress(request),50);
+  await rateLimit("login-account:"+login,5);
+  const user=await db.administrator.findUnique({where:accountLookup(login)});
+  const valid=await verifyPassword(password,user?.passwordHash||await dummy);
+  if(!user||!user.active||!valid){
+   await db.auditLog.create({data:{action:"LOGIN_FAILED",entityId:"authentication",detail:"Invalid credentials"}});
+   throw new HttpError(401,"Sign-in details are incorrect.");
+  }
+  await createSession({id:user.id,email:user.email,username:user.username,passwordHash:user.passwordHash},origin);
+  return Response.json({ok:true},{headers:{"Cache-Control":"no-store"}});
+ }catch(error){return errorResponse(error)}
+}

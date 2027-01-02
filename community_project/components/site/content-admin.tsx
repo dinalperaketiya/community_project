@@ -85,7 +85,7 @@ function Preview({kind,data,media}:{kind:SiteKind;data:FormObject;media:MediaOpt
  </article>;
 }
 
-function Editor({kind,rows,section,role,media,onUpload,reload}:{kind:SiteKind;rows:Row[];section:AdminSection;role:string;media:MediaOption[];onUpload:(item:MediaOption)=>void;reload:()=>Promise<void>}) {
+function Editor({kind,rows,section,publisher,media,onUpload,reload}:{kind:SiteKind;rows:Row[];section:AdminSection;publisher:boolean;media:MediaOption[];onUpload:(item:MediaOption)=>void;reload:()=>Promise<void>}) {
  const router = useRouter();
  const [selected,setSelected] = useState<Row|null>(null);
  const [data,setData] = useState<FormObject|null>(null);
@@ -97,7 +97,6 @@ function Editor({kind,rows,section,role,media,onUpload,reload}:{kind:SiteKind;ro
  const [uploads,setUploads] = useState(0);
  const [error,setError] = useState("");
  const [success,setSuccess] = useState("");
- const publisher = role!=="EDITOR";
  const prefix = kind+"/";
  const isSettings = kind==="SETTINGS";
  const locked = busy || uploads>0;
@@ -255,7 +254,7 @@ function Editor({kind,rows,section,role,media,onUpload,reload}:{kind:SiteKind;ro
  </>;
 }
 
-export default function ContentAdmin({section,role,media,onUpload}:{section:AdminSection;role:string;media:MediaOption[];onUpload:(item:MediaOption)=>void}) {
+export default function ContentAdmin({section,publisher,media,onUpload}:{section:AdminSection;publisher:boolean;media:MediaOption[];onUpload:(item:MediaOption)=>void}) {
  const view = useSearchParams().get("view");
  const [kind,setKind] = useState<SiteKind>(section.entries.find(entry=>entry.kind===view)?.kind??section.entries[0].kind);
  const [rows,setRows] = useState<Row[]>([]);
@@ -274,6 +273,6 @@ export default function ContentAdmin({section,role,media,onUpload}:{section:Admi
  return <>
   {section.entries.length>1&&<div className="tab-bar">{section.entries.map(entry=><button className={"button small "+(entry.kind===kind?"primary":"secondary")} type="button" key={entry.kind} onClick={()=>setKind(entry.kind)} aria-pressed={entry.kind===kind}>{entry.label}</button>)}</div>}
   {loading&&<p className="muted" role="status">Loading records…</p>}{error&&<p className="admin-alert error" role="alert">{error}</p>}
-  {!loading&&!error&&<Editor key={kind} kind={kind} rows={section.group&&kind==="PAGE"?rows.filter(row=>row.draftRevision.data.group===section.group):rows} section={section} role={role} media={media} onUpload={onUpload} reload={async()=>setRows(await siteApi<Row[]>(kind))}/>}
+  {!loading&&!error&&<Editor key={kind} kind={kind} rows={section.group&&kind==="PAGE"?rows.filter(row=>row.draftRevision.data.group===section.group):rows} section={section} publisher={publisher} media={media} onUpload={onUpload} reload={async()=>setRows(await siteApi<Row[]>(kind))}/>}
  </>;
 }

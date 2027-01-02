@@ -17,7 +17,9 @@ import ContentAdmin from "../site/content-admin";
 import Inbox from "../site/inbox";
 import {adminSections} from "../site/admin-menu";
 
-type User={id:string;name:string;email:string;role:string};
+import {dashboardArea,permits,roleLabels,type AccountAccess} from "../../lib/accounts/permissions";
+
+type User=AccountAccess&{id:string;name:string;email:string};
 type Page={id:string;slug:string;version:number;publishedRevisionId:string|null;draftRevisionId:string|null;draftRevision:{title:string;navOrder:number}|null;publishedRevision:{title:string}|null};
 type PageDetail=Page&{document:PageDocument;revisions:{id:string;title:string;createdAt:string;author:{name:string}|null}[]};
 type NavItem={id:string;name:string;icon:typeof LayoutDashboard};
@@ -31,7 +33,7 @@ const templates:Record<Section["kind"],Section>={
 async function api<T>(url:string,method="GET",body?:unknown):Promise<T>{
  const response=await fetch(url,{method,headers:body instanceof FormData?{}:{"Content-Type":"application/json"},...(body?{body:body instanceof FormData?body:JSON.stringify(body)}:{})});
  const data=await response.json();
- if(!response.ok){if(response.status===401)window.location.assign("/admin/login");throw new Error(data.error+(data.issues?" "+data.issues.map((i:{path:string[];message:string})=>i.path.join(".")+": "+i.message).join("; "):""))}
+ if(!response.ok){if(response.status===401)window.location.assign("/login");throw new Error(data.error+(data.issues?" "+data.issues.map((i:{path:string[];message:string})=>i.path.join(".")+": "+i.message).join("; "):""))}
  return data;
 }
 
@@ -59,9 +61,12 @@ export default function Dashboard({user,path}:{user:User;path:string[]}){
  const rawTab=path[0]||"overview";
  const tab=rawTab==="dashboard"?"overview":rawTab;
  const pageId=path[1];
- const canPublish=user.role!=="EDITOR";
- const isAdmin=user.role==="ADMIN";
- const siteSection=adminSections.find(section=>section.id===tab&&(!section.adminOnly||isAdmin));
+ const area=dashboardArea(tab);
+ const canPublish=!!area&&permits(user,area,"publish");
+ const canManageUsers=permits(user,"users");
+ const canEditAbout=permits(user,"about");
+ const canUseMedia=permits(user,"media");
+ const siteSection=adminSections.find(section=>section.id===tab&&area&&permits(user,area));
 
  const [pages,setPages]=useState<Page[]>([]);
  const [media,setMedia]=useState<MediaOption[]>([]);
@@ -72,10 +77,10 @@ export default function Dashboard({user,path}:{user:User;path:string[]}){
 
  const load=useCallback(async()=>{
   try{
-   const [p,m]=await Promise.all([api<Page[]>("/api/admin/pages"),api<MediaOption[]>("/api/admin/media")]);
+   const [p,m]=await Promise.all([canEditAbout?api<Page[]>("/api/admin/pages"):[],canUseMedia?api<MediaOption[]>("/api/admin/media"):[]]);
    setPages(p);setMedia(m);
   }catch(e){setError((e as Error).message)}
- },[]);
+ },[canEditAbout,canUseMedia]);
 
  useEffect(()=>{load()},[load]);
  async function run(task:()=>Promise<void>){setBusy(true);setError("");setSuccess("");try{await task()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
@@ -94,28 +99,32 @@ export default function Dashboard({user,path}:{user:User;path:string[]}){
    {id:"resources-collections",name:"Physical Collections",icon:Library},
    {id:"resources-government-publications",name:"Government Publications",icon:Landmark}
   ]},
-  ...(isAdmin?[{label:"PAST PAPER SETUP",items:[
+  ...(permits(user,"taxonomy")?[{label:"PAST PAPER SETUP",items:[
    {id:"resources-faculties",name:"Faculties & Programmes",icon:Building2},
    {id:"resources-semesters",name:"Semesters",icon:Layers},
    {id:"resources-subjects",name:"Subjects",icon:GraduationCap}
   ]}]:[]),
   {label:"SETTINGS & TOOLS",items:[
-   ...adminSections.filter(section=>!section.group&&isAdmin).map(section=>({id:section.id,name:section.title,icon:section.icon})),
-   ...(isAdmin?[{id:"resources-resource-settings",name:"Resource Settings",icon:Settings}]:[]),
+   ...adminSections.filter(section=>!section.group).map(section=>({id:section.id,name:section.title,icon:section.icon})),
+   {id:"resources-resource-settings",name:"Resource Settings",icon:Settings},
    {id:"media",name:"Media library",icon:Images},
    {id:"sources",name:"Source review",icon:FileCheck2},
-   ...(canPublish?[{id:"audit",name:"Audit history",icon:History}]:[]),
-   ...(isAdmin?[{id:"access-control",name:"Access control",icon:ShieldCheck}]:[])
+   {id:"audit",name:"Audit history",icon:History},
+   {id:"access-control",name:"Access control",icon:ShieldCheck}
   ]}
  ];
- const links=groups.flatMap(g=>g.items);
+ const navigation=groups.map(group=>({...group,items:group.items.filter(item=>{
+  const scope=dashboardArea(item.id);
+  return !scope||permits(user,scope);
+ })})).filter(group=>group.items.length);
+ const links=navigation.flatMap(g=>g.items);
  const title=tab==="resources-units"?"Programmes & Departments":(links.find(l=>l.id===tab)?.name||"Page editor");
 
  return <div className="admin-shell">
   <aside className={"admin-sidebar "+(open?"open":"")}>
    <Link href="/admin" className="admin-brand"><LibraryBig size={26}/><span>SUSL Library<small>ADMINISTRATION</small></span></Link>
    <nav aria-label="Administration">
-    {groups.map((group,gi)=>(
+    {navigation.map((group,gi)=>(
      <div key={group.label||gi} className="sidebar-group">
       {group.label&&<span className="sidebar-group-label">{group.label}</span>}
       {group.items.map(l=>(
@@ -128,15 +137,15 @@ export default function Dashboard({user,path}:{user:User;path:string[]}){
    </nav>
    <div className="admin-sidebar-bottom">
     <Link href="/"><ExternalLink size={16}/> View library website</Link>
-    <button disabled={busy} onClick={()=>run(async()=>{await api("/api/auth/logout","POST",{});router.push("/admin/login");router.refresh()})}><LogOut size={16}/> Sign out</button>
-    <div className="admin-person"><span>{user.name[0]}</span><div><strong>{user.name}</strong><small>{user.role.toLowerCase()}</small></div></div>
+    <button disabled={busy} onClick={()=>run(async()=>{await api("/api/auth/logout","POST",{});router.push("/login");router.refresh()})}><LogOut size={16}/> Sign out</button>
+    <div className="admin-person"><span>{user.name[0]}</span><div><strong>{user.name}</strong><small>{roleLabels[user.role]}</small></div></div>
    </div>
   </aside>
   <div className="admin-workspace">
    <div className="admin-topbar">
     <button aria-label="Toggle admin menu" onClick={()=>setOpen(!open)}><PanelLeft size={20}/></button>
     <span>{tab==="overview"?"Dashboard":<><Link href="/admin" className="topbar-home">Dashboard</Link> <span>/</span> {pageId?"Edit About page":title}</>}</span>
-    <span className="admin-role"><ShieldCheck size={14}/>{user.role.toLowerCase()}</span>
+    <span className="admin-role"><ShieldCheck size={14}/>{roleLabels[user.role]}</span>
    </div>
    <div className="admin-body">
     <div className="admin-page-heading">
@@ -149,15 +158,15 @@ export default function Dashboard({user,path}:{user:User;path:string[]}){
     </div>
     {error&&<div className="admin-alert error" role="alert">{error}</div>}
     {success&&<div className="admin-alert success" role="status">{success}</div>}
-    {tab==="overview"&&<DashboardFlow role={user.role}/>}
+    {tab==="overview"&&<DashboardFlow access={user}/>}
     {tab==="pages"&&!pageId&&<PageList pages={pages}/>}
     {tab==="pages"&&pageId&&<PageEditor key={pageId} id={pageId} media={media} canPublish={canPublish} run={run} busy={busy} reload={load} notify={setSuccess} onMediaUploaded={item=>setMedia(previous=>[item,...previous.filter(m=>m.id!==item.id)])}/>}
     {tab==="media"&&<MediaLibrary media={media} run={run} busy={busy} reload={load} canPublish={canPublish} notify={setSuccess}/>}
     {tab==="sources"&&<SourceReview canPublish={canPublish} run={run} notify={setSuccess}/>}
-    {tab==="audit"&&canPublish&&<Audit/>}
-    {tab==="access-control"&&isAdmin&&<AccessControl run={run} notify={setSuccess} currentId={user.id} busy={busy}/>}
-    {tab.startsWith("resources-")&&<ResourceAdmin key={tab} module={tab.slice(10)} role={user.role}/>}
-    {siteSection&&(tab==="site-inbox"?<Inbox/>:<ContentAdmin key={tab} section={siteSection} role={user.role} media={media} onUpload={item=>setMedia(previous=>[item,...previous.filter(file=>file.id!==item.id)])}/>)}
+    {tab==="audit"&&permits(user,"audit")&&<Audit/>}
+    {tab==="access-control"&&canManageUsers&&<AccessControl run={run} notify={setSuccess} currentId={user.id} busy={busy}/>}
+    {tab.startsWith("resources-")&&<ResourceAdmin key={tab} module={tab.slice(10)} access={user}/>}
+    {siteSection&&(tab==="site-inbox"?<Inbox/>:<ContentAdmin key={tab} section={siteSection} publisher={canPublish} media={media} onUpload={item=>setMedia(previous=>[item,...previous.filter(file=>file.id!==item.id)])}/>)}
     {!links.some(l=>l.id===tab)&&tab!=="resources-units"&&<p>Page not found. Choose a section from the Dashboard.</p>}
    </div>
   </div>
